@@ -1,9 +1,15 @@
+import business from '../../../shared/catalog/business.json';
 export type PublicContacts = {
   phone: string | null; telegram: string | null; viber: string | null;
   email: string | null; address: string | null; version: number;
 };
 export type ContactsSnapshot = {contacts: PublicContacts; stale: boolean; fetchedAt: number};
 export const emptyContacts: PublicContacts = {phone:null,telegram:null,viber:null,email:null,address:null,version:0};
+// Build-time snapshot for prerendered pages; replaced by the live API value after hydration.
+export const initialContacts: ContactsSnapshot = {
+  contacts: {...emptyContacts, ...business.contacts, phone: business.contacts.phone.replace(/\s/g, '')},
+  stale: false, fetchedAt: 0,
+};
 export const legacyBackend = process.env.NEXT_PUBLIC_BACKEND_MODE === 'legacy';
 export const publicPaths = {
   contacts: legacyBackend ? '/api/v1/contact-information' : '/api/contacts',

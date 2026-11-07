@@ -15,7 +15,7 @@ export function PriceExamples({children}:{children:React.ReactNode}){
       const controller=new AbortController();pending=controller;
       const timeout=setTimeout(()=>controller.abort(),5000);
       try{
-        const response=await fetch(apiUrl(publicPaths.prices),{cache:'no-store',signal:controller.signal});
+        const response=await fetch(apiUrl(publicPaths.prices),{signal:controller.signal});
         if(!response.ok)throw new Error('prices_unavailable');
         const prices=parsePublicPrices(await response.json());
         if(!stopped)setState({prices,failed:false});

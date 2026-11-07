@@ -1,2 +1,9 @@
+# Workers static assets headers (copied into .open-next/assets by OpenNext).
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
+/images/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/fonts/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+/favicon.ico
+  Cache-Control: public, max-age=86400

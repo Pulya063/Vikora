@@ -8,22 +8,22 @@ export default function ContactsProvider({initial,children}:{initial:ContactsSna
   useEffect(()=>{
     let stopped=false;let pending:AbortController|null=null;
     async function refresh(){
-      if(pending||document.visibilityState==='hidden')return;
+      if(pending)return;
       const controller=new AbortController();pending=controller;
       const timeout=setTimeout(()=>controller.abort(),5000);
       try{
-        const response=await fetch(apiUrl(publicPaths.contacts),{cache:'no-store',signal:controller.signal});
+        const response=await fetch(apiUrl(publicPaths.contacts),{signal:controller.signal});
         if(!response.ok)throw new Error('contacts_unavailable');
         const contacts=parsePublicContacts(await response.json());
         if(!stopped)setSnapshot({contacts,stale:false,fetchedAt:Date.now()});
-      }catch{if(!stopped)setSnapshot(old=>({contacts:Date.now()-old.fetchedAt<120000?old.contacts:emptyContacts,stale:true,fetchedAt:old.fetchedAt}));}
+      }catch{if(!stopped)setSnapshot(old=>({...old,stale:true}));}
       finally{clearTimeout(timeout);pending=null;}
     }
-    // Contacts change only via the Telegram admin webhook; the server renders fresh
-    // contacts on every navigation. Re-fetch once only if the SSR snapshot failed —
-    // no interval/focus polling, which kept hitting the API and D1 for nothing.
-    if(initial.stale)void refresh();
+    // Pages are prerendered with the catalog snapshot: refresh once per page load.
+    // The API response is browser-cached (max-age=60) and edge-cached, so this is cheap;
+    // no interval/focus polling.
+    void refresh();
     return()=>{stopped=true;pending?.abort()};
-  },[initial.fetchedAt,initial.stale]);
+  },[]);
   return <Context.Provider value={snapshot}>{children}</Context.Provider>;
 }
