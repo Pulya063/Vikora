@@ -1,4 +1,5 @@
 import { Bot, Context, InlineKeyboard } from 'grammy';
+import { CALC_START, handleCalculator } from '../bot/calculator';
 import { contactKeySchema, contactSessionSchema, contactValueSchemas, parsePriceValue, priceSessionSchema } from '../bot/validation';
 import { advanceSession, allPrices, changeContact, changePrice, contactRows, getSession, isAdmin, priceById, resetLeadDeliveries, saveSession, systemStatus } from '../db/repositories/admin.repository';
 import { recentLeads, updateLeadStatus } from '../db/repositories/leads.repository';
@@ -8,7 +9,8 @@ const leadStatuses = ['NEW', 'CONTACTED', 'QUALIFIED', 'CLOSED', 'SPAM'] as cons
 
 function dashboard() {
   return new InlineKeyboard().text('Ціни', 'menu:prices').text('Контакти', 'menu:contacts').row()
-    .text('Заявки', 'menu:leads').text('Статус', 'menu:status');
+    .text('Заявки', 'menu:leads').text('Статус', 'menu:status').row()
+    .text('Розрахувати вікно', CALC_START);
 }
 
 function parseData(session: { data_json: string }): Record<string, unknown> {
@@ -26,10 +28,8 @@ function siteUrl(env: Env, path: string): string | null {
 }
 
 function publicKeyboard(env: Env): InlineKeyboard {
-  const keyboard = new InlineKeyboard();
-  const calculator = siteUrl(env, '/calculator');
+  const keyboard = new InlineKeyboard().text('Розрахувати вікно', CALC_START).row();
   const quote = siteUrl(env, '/contacts#quote');
-  if (calculator) keyboard.url('Розрахувати вартість', calculator).row();
   if (quote) keyboard.url('Залишити заявку', quote).row();
   return keyboard.text('Контакти', 'public:contacts');
 }
@@ -60,7 +60,7 @@ async function handlePublic(env: Env, ctx: Context): Promise<void> {
   } else if (ADMIN_COMMANDS.includes(command)) {
     await ctx.reply('Ця команда доступна лише адміністраторам.', { reply_markup: publicKeyboard(env) });
   } else if (command === '/start') {
-    await ctx.reply('Вітаємо у VIKORA! Металопластикові вікна та двері у Вінниці та області.\n\nРозрахуйте орієнтовну вартість або залиште заявку на сайті — менеджер зв’яжеться з вами.', { reply_markup: publicKeyboard(env) });
+    await ctx.reply('Вітаємо у VIKORA! Металопластикові вікна та двері у Вінниці та області.\n\nРозрахуйте орієнтовну вартість вікна тут, у боті (/calc), або залиште заявку на сайті — менеджер зв’яжеться з вами.', { reply_markup: publicKeyboard(env) });
   } else {
     await ctx.reply('Я бот VIKORA. Оберіть дію нижче або залиште заявку на сайті — менеджер відповість вам.', { reply_markup: publicKeyboard(env) });
   }
@@ -82,6 +82,8 @@ export function createAdminBot(env: Env): Bot {
   bot.catch(({ error }) => { throw error; });
   bot.use(async (ctx, next) => {
     if (ctx.chat?.type !== 'private' || !ctx.from || ctx.chat.id !== ctx.from.id) return;
+    // The window calculator is public: it serves admins and regular users alike.
+    if (await handleCalculator(env, ctx)) return;
     // Admins get the closed dashboard below; everyone else only the public replies.
     if (await isAdmin(env.DB, ctx.from.id)) { await next(); return; }
     await handlePublic(env, ctx);

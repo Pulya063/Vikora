@@ -1,28 +1,52 @@
 # Cloudflare deployment runbook
 
-Жоден Cloudflare resource цими файлами автоматично не створюється і production не змінюється. Поточні UUID та домени у `wrangler.jsonc` є безпечними placeholder; workflow відмовиться запускати deployment, доки їх не замінено.
+## Середовища
 
-## Підготовка staging
+| Target | API Worker | Web Worker | D1 | Як деплоїться |
+|---|---|---|---|---|
+| `live` (top-level `wrangler.jsonc`) | `vikora-api` | `vikora-web-local` | `vikora_db` | автоматично після кожного push у `main` |
+| `staging` | `vikora-api-staging` | `vikora-web-staging` | `vikora-staging` (placeholder) | вручну, `workflow_dispatch` |
+| `production` | `vikora-api-prod` | `vikora-web` | `vikora-production` (placeholder) | вручну, `workflow_dispatch` + required reviewers |
 
-1. Створити окремі D1 databases `vikora-staging` і `vikora-production`.
-2. Створити queues `vikora-events-staging`, `vikora-events`, а також відповідні DLQ.
-3. Записати реальні D1 UUID та HTTPS origins у відповідні `env` секції `cloudflare-backend/wrangler.jsonc`.
-4. Додати Worker secrets окремо для кожного environment:
-   - `TURNSTILE_SECRET`
-   - `TELEGRAM_BOT_TOKEN`
-   - `TELEGRAM_WEBHOOK_SECRET`
-   - `NOTION_TOKEN`
-5. Задати vars `NOTION_DATA_SOURCE_ID`, `TELEGRAM_MANAGER_CHAT_ID` і реальний `TELEGRAM_BOT_USERNAME` без `@`; останній використовується для локальної ініціалізації grammY без запиту `getMe` на кожен webhook.
-6. Додати дозволені Telegram IDs безпосередньо в `bot_admins` через параметризований/контрольований D1 command.
-7. У GitHub Environment variables задати `API_URL`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SITE_URL` і `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. `API_URL` та `NEXT_PUBLIC_API_BASE_URL` мають бути однаковими HTTPS URL API Worker: браузер звертається напряму до нього, щоб edge rate limit мав адресу клієнта; origin сайту потрібно додати до `ALLOWED_ORIGINS`. Workflow передає `API_URL` як runtime variable frontend Worker і зберігає інші Cloudflare vars через `--keep-vars`.
+## CD (GitHub Actions)
 
-Cloudflare API token для GitHub має мати лише доступ до потрібних Workers Scripts, D1 і Queues конкретного account. У GitHub Environments `staging` та `production` потрібні secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` і variable `CLOUDFLARE_DEPLOY_ENABLED=true`. Для `production` увімкнути required reviewers.
+`.github/workflows/deploy-cloudflare.yml`: push у `main` → повний CI (`ci.yml` через `workflow_call`) → remote D1 migrations → deploy API Worker → `/health` → build і deploy Next.js (OpenNext) → smoke-test `/` і `/api/contacts`. Pull requests проганяють лише CI.
 
-## Deployment
+Одноразове налаштування в GitHub (Settings → Secrets and variables → Actions):
 
-Запускати `Deploy Cloudflare (manual)` спочатку з target `staging`. Workflow повторює весь CI, перевіряє відсутність placeholder, застосовує remote D1 migrations, деплоїть API Worker, а після нього збирає і деплоїть Next.js через OpenNext. Production запускається тим самим workflow через захищений GitHub Environment. R2 cache не підключений, тому workflow не створює R2 bucket.
+- secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit, D1:Edit, Queues:Edit, Account Settings:Read конкретного account) і `CLOUDFLARE_ACCOUNT_ID`;
+- variable `CLOUDFLARE_DEPLOY_ENABLED=true` — без нього deploy-jobs пропускаються, CI все одно виконується;
+- Environment `live`: variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (обов'язково для робочої форми заявки); `API_URL` і `NEXT_PUBLIC_SITE_URL` необов'язкові (за замовчуванням `*.vikora-info.workers.dev`);
+- Environments `staging` / `production`: `API_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; для `production` увімкнути required reviewers.
 
-Telegram webhook встановлюється лише після перевірки staging URL. URL має закінчуватися `/internal/telegram/webhook`, а `secret_token` має збігатися з Worker secret. Цей endpoint не використовується frontend.
+Після ввімкнення GitHub CD вимкнути автоматичні deploy у Cloudflare Workers Builds (Workers → `vikora-api` / `vikora-web-local` → Settings → Builds), інакше кожен push деплоїться двічі і в обхід CI.
+
+## Підготовка staging / production
+
+1. Створити D1 `vikora-staging` / `vikora-production`, queues `vikora-events-staging`, `vikora-events` і DLQ.
+2. Записати реальні D1 UUID у відповідні `env` секції `cloudflare-backend/wrangler.jsonc` (workflow відмовиться деплоїти placeholder).
+3. Worker secrets для кожного environment (`wrangler secret put <NAME> --env <env>`): `TURNSTILE_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `NOTION_TOKEN`.
+4. Vars у `wrangler.jsonc`: `NOTION_DATA_SOURCE_ID`, `TELEGRAM_MANAGER_CHAT_ID` (числовий ID менеджера; менеджер має спершу натиснути /start у боті), `TELEGRAM_BOT_USERNAME` без `@`.
+5. Адміни бота — рядки в D1 `bot_admins` (secret `TELEGRAM_ADMIN_IDS` кодом не використовується):
+   `wrangler d1 execute DB --remote [--env <env>] --command "INSERT INTO bot_admins (telegram_user_id, display_name) VALUES (<id>, '<name>')"`.
+
+## Turnstile
+
+Live API перевіряє Turnstile на сервері (`TURNSTILE_BYPASS: "false"`). Потрібні обидва ключі одного віджета (hostname сайту в allowed hostnames):
+- Site key → GitHub Environment variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (вшивається у frontend під час build);
+- Secret key → `wrangler secret put TURNSTILE_SECRET` у `cloudflare-backend` (для staging/production додати `--env <env>`).
+
+CD відмовиться деплоїти, якщо Worker secrets `TURNSTILE_SECRET`, `TELEGRAM_BOT_TOKEN` або `TELEGRAM_WEBHOOK_SECRET` відсутні.
+
+## Telegram бот
+
+- Усі користувачі: `/start`, `/calc` — покроковий розрахунок вікна (конструкція → профіль → склопакет → розміри), ціни з D1 через той самий public cache, що й сайт; `/contacts`.
+- Адміни (`bot_admins`): ціни, контакти, заявки, статус доставки, а також калькулятор. Нові заявки надходять у `TELEGRAM_MANAGER_CHAT_ID` і в Notion через outbox/Queue.
+
+## Telegram webhook
+
+Один бот — один webhook. Він має вказувати на API Worker того середовища, яке обслуговує бота (зараз `live`):
+`https://vikora-api.vikora-info.workers.dev/internal/telegram/webhook`, `secret_token` = Worker secret `TELEGRAM_WEBHOOK_SECRET`, `allowed_updates=["message","callback_query"]`. Перевірка: `getWebhookInfo` без `last_error_message`. Endpoint не використовується frontend.
 
 ## Перевірка після deployment
 

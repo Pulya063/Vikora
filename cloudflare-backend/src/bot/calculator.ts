@@ -1,0 +1,121 @@
+import { InlineKeyboard, type Context } from 'grammy';
+import products from '../../../shared/catalog/products.json';
+import { PricingInputError } from '../../../shared/pricing';
+import { cachedJson, publicCacheKeys } from '../cache/public-cache';
+import { getSession, saveSession } from '../db/repositories/admin.repository';
+import { listActivePrices } from '../db/repositories/public.repository';
+import { calculateEstimate, publicPrices } from '../services/prices.service';
+import type { Env } from '../types/env';
+import { configurationSchema } from '../validation';
+
+// Window estimate inside the bot, available to every private-chat user (admins included).
+// Construction / profile / glass are chosen with stateless buttons (state lives in callback
+// data); only the size step stores a short-lived bot_sessions row to read the text reply.
+
+const CONSTRUCTIONS = { fixed: ['Глухе', 1], single: ['Одностулкове', 1], double: ['Двостулкове', 2], triple: ['Тристулкове', 3] } as const;
+type ConstructionKey = keyof typeof CONSTRUCTIONS;
+const GLASS_LABELS: Record<string, string> = { standard: 'Стандартний', energy_saving: 'Енергозберігаючий', solar_control: 'Сонцезахисний' };
+export const CALC_STATE = 'calc_size';
+export const CALC_START = 'calc:start';
+
+const isConstruction = (value: string): value is ConstructionKey => value in CONSTRUCTIONS;
+
+function siteUrl(env: Env, path: string): string | null {
+  try {
+    const base = new URL(env.PUBLIC_SITE_URL ?? '');
+    return base.protocol === 'https:' ? new URL(path, base).toString() : null;
+  } catch { return null; }
+}
+
+function openings(construction: ConstructionKey): Array<'fixed' | 'tilt_turn'> {
+  const sections = CONSTRUCTIONS[construction][1];
+  // Same default as the website calculator: the last sash tilts and turns, the rest are fixed.
+  return Array.from({ length: sections }, (_, index) => construction === 'fixed' || index < sections - 1 ? 'fixed' : 'tilt_turn');
+}
+
+async function chooseConstruction(ctx: Context): Promise<void> {
+  const keyboard = new InlineKeyboard();
+  Object.entries(CONSTRUCTIONS).forEach(([key, [label]], index) => { keyboard.text(label, `calc:c:${key}`); if (index % 2 === 1) keyboard.row(); });
+  await ctx.reply('Розрахунок вікна\n\nКрок 1/4. Оберіть конструкцію:', { reply_markup: keyboard });
+}
+
+/** Handles calculator callbacks and the size reply. Returns false when the update is not for the calculator. */
+export async function handleCalculator(env: Env, ctx: Context): Promise<boolean> {
+  const data = ctx.callbackQuery?.data;
+  const userId = ctx.from?.id;
+  if (!userId) return false;
+
+  if (data === CALC_START || ctx.message?.text?.trim().split(/[\s@]/, 1)[0]?.toLowerCase() === '/calc') {
+    await chooseConstruction(ctx);
+    if (ctx.callbackQuery) await ctx.answerCallbackQuery();
+    return true;
+  }
+
+  if (data?.startsWith('calc:')) {
+    const [, step, construction = '', profileIndex = '', glass = ''] = data.split(':');
+    const product = products[Number(profileIndex)];
+    if (!isConstruction(construction)) { await ctx.answerCallbackQuery('Розрахунок застарів. Почніть знову.'); return true; }
+    if (step === 'c') {
+      const keyboard = new InlineKeyboard();
+      products.forEach((item, index) => keyboard.text(item.name, `calc:p:${construction}:${index}`).row());
+      await ctx.reply('Крок 2/4. Оберіть профільну систему:', { reply_markup: keyboard });
+    } else if (step === 'p' && product) {
+      const keyboard = new InlineKeyboard();
+      product.glassOptions.forEach((option) => keyboard.text(GLASS_LABELS[option] ?? option, `calc:g:${construction}:${profileIndex}:${option}`).row());
+      await ctx.reply('Крок 3/4. Оберіть склопакет:', { reply_markup: keyboard });
+    } else if (step === 'g' && product && product.glassOptions.includes(glass)) {
+      await saveSession(env.DB, userId, CALC_STATE, { construction, profile: product.id, glass });
+      await ctx.reply('Крок 4/4. Надішліть розміри вікна в міліметрах: ширина×висота, наприклад 1400x1200.\nШирина 400–3000 мм, висота 400–2400 мм.');
+    } else {
+      await ctx.answerCallbackQuery('Розрахунок застарів. Почніть знову.');
+      return true;
+    }
+    await ctx.answerCallbackQuery();
+    return true;
+  }
+
+  const text = ctx.message?.text;
+  if (text === undefined || text.startsWith('/')) return false;
+  const session = await getSession(env.DB, userId);
+  if (session.state !== CALC_STATE) return false;
+  let saved: { construction?: string; profile?: string; glass?: string };
+  try { saved = JSON.parse(session.data_json) as typeof saved; } catch { saved = {}; }
+  if (!saved.construction || !isConstruction(saved.construction)) { await chooseConstruction(ctx); return true; }
+
+  const size = /^\s*(\d{3,4})\s*[xх×*\s]\s*(\d{3,4})\s*(мм|mm)?\s*$/iu.exec(text);
+  if (!size) { await ctx.reply('Вкажіть розміри у форматі ширина×висота, наприклад 1400x1200.'); return true; }
+  const sections = CONSTRUCTIONS[saved.construction][1];
+  const parsed = configurationSchema.safeParse({
+    profile: saved.profile, construction: saved.construction, sections, opening: openings(saved.construction),
+    glass_unit: saved.glass, dimensions: { width_mm: Number(size[1]), height_mm: Number(size[2]) },
+  });
+  if (!parsed.success) { await ctx.reply(`${parsed.error.issues[0]?.message ?? 'Некоректні розміри'}. Спробуйте інші розміри.`); return true; }
+
+  let estimate: ReturnType<typeof calculateEstimate>;
+  try {
+    const prices = await cachedJson(publicCacheKeys.prices, async () => publicPrices(await listActivePrices(env.DB)));
+    estimate = calculateEstimate(parsed.data, prices);
+  } catch (error) {
+    await ctx.reply(error instanceof PricingInputError ? `${error.message}. Залиште заявку — менеджер підбере варіант.` : 'Ціни тимчасово недоступні. Спробуйте пізніше.');
+    return true;
+  }
+  await saveSession(env.DB, userId, 'menu', {});
+  const config = parsed.data;
+  const product = products.find((item) => item.id === config.profile);
+  const keyboard = new InlineKeyboard();
+  const order = siteUrl(env, `/calculator?profile=${config.profile}&w=${config.dimensions.width_mm}&h=${config.dimensions.height_mm}&s=${config.sections}`);
+  if (order) keyboard.url('Оформити заявку на сайті', order).row();
+  keyboard.text('Новий розрахунок', CALC_START);
+  await ctx.reply([
+    'Орієнтовна вартість вікна',
+    '',
+    `${CONSTRUCTIONS[saved.construction][0]}, ${config.dimensions.width_mm}×${config.dimensions.height_mm} мм`,
+    `Профіль: ${product?.name ?? config.profile}`,
+    `Склопакет: ${GLASS_LABELS[config.glass_unit] ?? config.glass_unit}`,
+    '',
+    `≈ ${estimate.estimated_product_price_uah.toLocaleString('uk-UA')} грн`,
+    estimate.breakdown.minimum_applied ? 'Застосовано мінімальну вартість замовлення.' : '',
+    'Без доставки та монтажу. Точну ціну підтвердить менеджер після заміру.',
+  ].filter((line, index, lines) => line !== '' || lines[index - 1] !== '').join('\n'), { reply_markup: keyboard });
+  return true;
+}
