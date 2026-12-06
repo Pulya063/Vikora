@@ -106,7 +106,8 @@ jobs:
           # The site calls its own /api/* routes; they reach the API Worker via the BACKEND service binding.
           NEXT_PUBLIC_API_BASE_URL: ""
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || (inputs.target || 'live') == 'live' && 'https://www.vikora.vn.ua' || '' }}
-          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          # Public Turnstile site key of the production widget (www.vikora.vn.ua, vikora.vn.ua); not a secret.
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY || (inputs.target || 'live') == 'live' && '0x4AAAAAAFnZuGa3OUpZjnlW' || '' }}
           NEXT_PUBLIC_TURNSTILE_BYPASS: "false"
           NEXT_PUBLIC_BACKEND_MODE: cloudflare
           # Production (live) is indexed by default; staging never. Opt out with variable ALLOW_INDEXING=false.

@@ -37,7 +37,7 @@
 ## Turnstile
 
 Live API перевіряє Turnstile на сервері (`TURNSTILE_BYPASS: "false"`). Потрібні обидва ключі одного віджета з hostnames `www.vikora.vn.ua` і `vikora.vn.ua`:
-- Site key → GitHub Environment variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (вшивається у frontend під час build);
+- Site key (публічний) вшитий у `frontend/.env.production` і в CD; GitHub variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` може його перевизначити;
 - Secret key → `wrangler secret put TURNSTILE_SECRET` у `cloudflare-backend` (для staging додати `--env staging`).
 
 CD відмовиться деплоїти, якщо Worker secrets `TURNSTILE_SECRET`, `TELEGRAM_BOT_TOKEN` або `TELEGRAM_WEBHOOK_SECRET` відсутні.
