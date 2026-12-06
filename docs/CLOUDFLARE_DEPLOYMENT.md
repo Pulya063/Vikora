@@ -2,11 +2,14 @@
 
 ## Середовища
 
-| Target | API Worker | Web Worker | D1 | Як деплоїться |
-|---|---|---|---|---|
-| `live` (top-level `wrangler.jsonc`) | `vikora-api` | `vikora-web-local` | `vikora_db` | автоматично після кожного push у `main` |
-| `staging` | `vikora-api-staging` | `vikora-web-staging` | `vikora-staging` (placeholder) | вручну, `workflow_dispatch` |
-| `production` | `vikora-api-prod` | `vikora-web` | `vikora-production` (placeholder) | вручну, `workflow_dispatch` + required reviewers |
+| Target | Роль | API Worker | Web Worker | D1 | Як деплоїться |
+|---|---|---|---|---|---|
+| `live` (top-level `wrangler.jsonc`) | **production** | `vikora-api` → `https://api.vikora.vn.ua` | `vikora-web` → `https://www.vikora.vn.ua` (`vikora.vn.ua` → 301 на www) | `vikora_db` | автоматично після кожного push у `main` |
+| `staging` | необов'язкове | `vikora-api-staging` | `vikora-web-staging` | `vikora-staging` (placeholder) | вручну, `workflow_dispatch` |
+
+Домени задані в `routes` (custom domains) обох `wrangler.jsonc`, `workers_dev`/`preview_urls` вимкнені — deploy сам підтримує прив'язку доменів. Сайт звертається до власних `/api/*`, які через service binding `BACKEND` йдуть в API Worker; `api.vikora.vn.ua` використовують Telegram webhook і health-check.
+
+Локальна розробка: top-level конфіг є production, тому `cloudflare-backend/.dev.vars` має перевизначати `APP_ENV=local` і решту значень (див. `.dev.vars.example`). Preview-збірки вимкнено: вони писали б у production D1.
 
 ## CD (GitHub Actions)
 
@@ -16,15 +19,16 @@
 
 - secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit, D1:Edit, Queues:Edit, Account Settings:Read конкретного account) і `CLOUDFLARE_ACCOUNT_ID`;
 - variable `CLOUDFLARE_DEPLOY_ENABLED=true` — без нього deploy-jobs пропускаються, CI все одно виконується;
-- Environment `live`: variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (обов'язково для робочої форми заявки); `API_URL` і `NEXT_PUBLIC_SITE_URL` необов'язкові (за замовчуванням `*.vikora-info.workers.dev`);
-- Environments `staging` / `production`: `API_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; для `production` увімкнути required reviewers.
+- Environment `live`: variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (обов'язково для робочої форми заявки); `API_URL` і `NEXT_PUBLIC_SITE_URL` необов'язкові (за замовчуванням `https://api.vikora.vn.ua` і `https://www.vikora.vn.ua`);
+- Environment `staging` (якщо використовується): `API_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`;
+- Production індексується пошуковиками за замовчуванням; `ALLOW_INDEXING=false` в Environment `live` вимикає індексацію (значення вшивається під час збірки).
 
-Після ввімкнення GitHub CD вимкнути автоматичні deploy у Cloudflare Workers Builds (Workers → `vikora-api` / `vikora-web-local` → Settings → Builds), інакше кожен push деплоїться двічі і в обхід CI.
+Після ввімкнення GitHub CD вимкнути автоматичні deploy у Cloudflare Workers Builds (Workers → `vikora-api` / `vikora-web` → Settings → Builds), інакше кожен push деплоїться двічі і в обхід CI.
 
-## Підготовка staging / production
+## Підготовка staging
 
-1. Створити D1 `vikora-staging` / `vikora-production`, queues `vikora-events-staging`, `vikora-events` і DLQ.
-2. Записати реальні D1 UUID у відповідні `env` секції `cloudflare-backend/wrangler.jsonc` (workflow відмовиться деплоїти placeholder).
+1. Створити D1 `vikora-staging`, queues `vikora-events-staging` і `vikora-events-dlq-staging`.
+2. Записати реальний D1 UUID у `env.staging` `cloudflare-backend/wrangler.jsonc` (workflow відмовиться деплоїти placeholder).
 3. Worker secrets для кожного environment (`wrangler secret put <NAME> --env <env>`): `TURNSTILE_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `NOTION_TOKEN`.
 4. Vars у `wrangler.jsonc`: `NOTION_DATA_SOURCE_ID`, `TELEGRAM_MANAGER_CHAT_ID` (числовий ID менеджера; менеджер має спершу натиснути /start у боті), `TELEGRAM_BOT_USERNAME` без `@`.
 5. Адміни бота — рядки в D1 `bot_admins` (secret `TELEGRAM_ADMIN_IDS` кодом не використовується):
@@ -32,9 +36,9 @@
 
 ## Turnstile
 
-Live API перевіряє Turnstile на сервері (`TURNSTILE_BYPASS: "false"`). Потрібні обидва ключі одного віджета (hostname сайту в allowed hostnames):
+Live API перевіряє Turnstile на сервері (`TURNSTILE_BYPASS: "false"`). Потрібні обидва ключі одного віджета з hostnames `www.vikora.vn.ua` і `vikora.vn.ua`:
 - Site key → GitHub Environment variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (вшивається у frontend під час build);
-- Secret key → `wrangler secret put TURNSTILE_SECRET` у `cloudflare-backend` (для staging/production додати `--env <env>`).
+- Secret key → `wrangler secret put TURNSTILE_SECRET` у `cloudflare-backend` (для staging додати `--env staging`).
 
 CD відмовиться деплоїти, якщо Worker secrets `TURNSTILE_SECRET`, `TELEGRAM_BOT_TOKEN` або `TELEGRAM_WEBHOOK_SECRET` відсутні.
 
@@ -46,7 +50,7 @@ CD відмовиться деплоїти, якщо Worker secrets `TURNSTILE_S
 ## Telegram webhook
 
 Один бот — один webhook. Він має вказувати на API Worker того середовища, яке обслуговує бота (зараз `live`):
-`https://vikora-api.vikora-info.workers.dev/internal/telegram/webhook`, `secret_token` = Worker secret `TELEGRAM_WEBHOOK_SECRET`, `allowed_updates=["message","callback_query"]`. Перевірка: `getWebhookInfo` без `last_error_message`. Endpoint не використовується frontend.
+`https://api.vikora.vn.ua/internal/telegram/webhook`, `secret_token` = Worker secret `TELEGRAM_WEBHOOK_SECRET`, `allowed_updates=["message","callback_query"]`. Перевірка: `getWebhookInfo` без `last_error_message`. Endpoint не використовується frontend.
 
 ## Перевірка після deployment
 
@@ -59,7 +63,6 @@ CD відмовиться деплоїти, якщо Worker secrets `TURNSTILE_S
 
 ## Rollback
 
-1. Відкотити Worker через Cloudflare deployment history або `wrangler rollback --env <environment>`.
+1. Відкотити Worker через Cloudflare deployment history або `wrangler rollback` (окремо для `vikora-api` і `vikora-web`).
 2. Не виконувати destructive D1 downgrade. Міграції мають бути forward-compatible; виправлення додається новою migration.
-3. Якщо cutover уже виконано, повернути frontend API URL на перевірений FastAPI endpoint. Python backend і PostgreSQL зберігаються саме для цього перехідного rollback.
-4. Після інциденту повторити pending/dead outbox deliveries з Telegram admin dashboard.
+3. Після інциденту повторити pending/dead outbox deliveries з Telegram admin dashboard.

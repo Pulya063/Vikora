@@ -1,7 +1,8 @@
 name: Deploy Cloudflare
 
-# CD: every push to main is verified by CI and then deployed to the live (top-level
-# wrangler config) Workers. staging / production are deployed manually via workflow_dispatch.
+# CD: every push to main is verified by CI and then deployed to production: target "live",
+# the top-level wrangler config (vikora-api at api.vikora.vn.ua, vikora-web at www.vikora.vn.ua, D1 vikora_db).
+# staging is deployed manually via workflow_dispatch.
 # Deploys are skipped (not failed) until repository variable CLOUDFLARE_DEPLOY_ENABLED=true.
 on:
   push:
@@ -11,7 +12,7 @@ on:
       target:
         description: Deployment environment
         type: choice
-        options: [live, staging, production]
+        options: [live, staging]
         default: live
         required: true
 
@@ -50,13 +51,9 @@ jobs:
       - run: pnpm --dir cloudflare-backend install --frozen-lockfile
       - name: Refuse placeholder infrastructure
         run: |
-          # Placeholder D1 IDs left in wrangler.jsonc must be replaced before a staging/production deploy.
-          case "$TARGET" in
-            staging) PATTERN='11111111-1111' ;;
-            production) PATTERN='22222222-2222' ;;
-            *) exit 0 ;;
-          esac
-          if grep -Eq "$PATTERN" cloudflare-backend/wrangler.jsonc; then
+          # The placeholder staging D1 ID in wrangler.jsonc must be replaced before a staging deploy.
+          [ "$TARGET" = "staging" ] || exit 0
+          if grep -q '11111111-1111' cloudflare-backend/wrangler.jsonc; then
             echo "::error::Replace the placeholder D1 database_id for '$TARGET' in cloudflare-backend/wrangler.jsonc."
             exit 1
           fi
@@ -79,7 +76,7 @@ jobs:
           pnpm exec wrangler deploy "${ENV_ARGS[@]}"
       - name: Verify deployed API health
         env:
-          API_URL: ${{ vars.API_URL || (inputs.target || 'live') == 'live' && 'https://vikora-api.vikora-info.workers.dev' || '' }}
+          API_URL: ${{ vars.API_URL || (inputs.target || 'live') == 'live' && 'https://api.vikora.vn.ua' || '' }}
         run: |
           if [ -z "$API_URL" ]; then echo "::error::Set environment variable API_URL (https://<api-worker>.workers.dev) for '$TARGET'."; exit 1; fi
           case "$API_URL" in https://*) ;; *) echo "::error::API_URL must use HTTPS"; exit 1;; esac
@@ -108,11 +105,12 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           # The site calls its own /api/* routes; they reach the API Worker via the BACKEND service binding.
           NEXT_PUBLIC_API_BASE_URL: ""
-          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || (inputs.target || 'live') == 'live' && 'https://vikora-web-local.vikora-info.workers.dev' || '' }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || (inputs.target || 'live') == 'live' && 'https://www.vikora.vn.ua' || '' }}
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
           NEXT_PUBLIC_TURNSTILE_BYPASS: "false"
           NEXT_PUBLIC_BACKEND_MODE: cloudflare
-          ALLOW_INDEXING: ${{ inputs.target == 'production' && 'true' || 'false' }}
+          # Production (live) is indexed by default; staging never. Opt out with variable ALLOW_INDEXING=false.
+          ALLOW_INDEXING: ${{ (inputs.target || 'live') == 'live' && vars.ALLOW_INDEXING != 'false' && 'true' || 'false' }}
         run: |
           if [ -z "$NEXT_PUBLIC_SITE_URL" ]; then echo "::error::Set environment variable NEXT_PUBLIC_SITE_URL for '$TARGET'."; exit 1; fi
           case "$NEXT_PUBLIC_SITE_URL" in https://*) ;; *) echo "::error::NEXT_PUBLIC_SITE_URL must use HTTPS"; exit 1;; esac
@@ -124,7 +122,7 @@ jobs:
           npx opennextjs-cloudflare deploy "${ENV_ARGS[@]}" -- --keep-vars
       - name: Smoke-test public site
         env:
-          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || (inputs.target || 'live') == 'live' && 'https://vikora-web-local.vikora-info.workers.dev' || '' }}
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || (inputs.target || 'live') == 'live' && 'https://www.vikora.vn.ua' || '' }}
         run: |
           curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null "$SITE_URL/"
           curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null "$SITE_URL/api/contacts"

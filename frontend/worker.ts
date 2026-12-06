@@ -10,10 +10,16 @@ import openNext from './.open-next/worker.js';
 type Handler = { fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> };
 
 const HTML_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
+const CANONICAL_HOST = 'www.vikora.vn.ua';
 const bareTag = (tag: string) => tag.trim().replace(/^W\//, '');
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.hostname === 'vikora.vn.ua') {
+      url.hostname = CANONICAL_HOST;
+      return Response.redirect(url.toString(), 301);
+    }
     const response = await (openNext as Handler).fetch(request, env, ctx);
     const prerendered = (request.method === 'GET' || request.method === 'HEAD') && response.status === 200
       && (response.headers.get('content-type') ?? '').startsWith('text/html')

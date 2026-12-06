@@ -1,26 +1,24 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": "worker.ts",
-  "name": "vikora-web-local",
+  "name": "vikora-web",
+  // Production: www.vikora.vn.ua; the apex is redirected to www in worker.ts.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "www.vikora.vn.ua", "custom_domain": true },
+    { "pattern": "vikora.vn.ua", "custom_domain": true }
+  ],
   "compatibility_date": "2026-10-11",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   // BACKEND = API Worker, called directly via service binding (src/lib/backendProxy.ts)
   "services": [
-    { "binding": "WORKER_SELF_REFERENCE", "service": "vikora-web-local" },
+    { "binding": "WORKER_SELF_REFERENCE", "service": "vikora-web" },
     { "binding": "BACKEND", "service": "vikora-api" }
   ],
   "vars": {
-    "NEXTJS_ENV": "development"
-  },
-  // Workers Builds previews (non-production branches). Previews do NOT inherit top-level
-  // bindings/vars; service bindings call the bound Worker's production deployment.
-  "previews": {
-    "services": [
-      { "binding": "WORKER_SELF_REFERENCE", "service": "vikora-web-local" },
-      { "binding": "BACKEND", "service": "vikora-api" }
-    ],
-    "vars": { "NEXTJS_ENV": "development" }
+    "NEXTJS_ENV": "production"
   },
   "env": {
     "staging": {
@@ -28,14 +26,6 @@
       "services": [
         { "binding": "WORKER_SELF_REFERENCE", "service": "vikora-web-staging" },
         { "binding": "BACKEND", "service": "vikora-api-staging" }
-      ],
-      "vars": { "NEXTJS_ENV": "production" }
-    },
-    "production": {
-      "name": "vikora-web",
-      "services": [
-        { "binding": "WORKER_SELF_REFERENCE", "service": "vikora-web" },
-        { "binding": "BACKEND", "service": "vikora-api-prod" }
       ],
       "vars": { "NEXTJS_ENV": "production" }
     }

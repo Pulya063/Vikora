@@ -4,3 +4,10 @@ TELEGRAM_BOT_TOKEN=
 TELEGRAM_BOT_USERNAME=Vikora_servis_bot
 TELEGRAM_WEBHOOK_SECRET=
 NOTION_TOKEN=
+
+# Local overrides: wrangler.jsonc top-level is production. Keep local dev off real Telegram/Notion targets.
+APP_ENV=local
+TURNSTILE_BYPASS=true
+ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:8788,http://127.0.0.1:8788
+TELEGRAM_MANAGER_CHAT_ID=
+NOTION_DATA_SOURCE_ID=

@@ -1,7 +1,13 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
+	// Top-level config IS production (Worker vikora-api at api.vikora.vn.ua, D1 vikora_db). Local dev overrides vars via .dev.vars.
 	"name": "vikora-api",
 	"main": "src/index.ts",
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [
+		{ "pattern": "api.vikora.vn.ua", "custom_domain": true }
+	],
 	"compatibility_date": "2026-10-19",
 	"compatibility_flags": [
 		"nodejs_compat"
@@ -28,11 +34,11 @@
 		}
 	],
 	"vars": {
-		"APP_ENV": "local",
-		"ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:8788,http://127.0.0.1:8788,https://vikora-web-local.vikora-info.workers.dev",
+		"APP_ENV": "production",
+		"ALLOWED_ORIGINS": "https://www.vikora.vn.ua,https://vikora.vn.ua",
 		"TURNSTILE_BYPASS": "false",
 		"NOTION_DATA_SOURCE_ID": "eb068d8c-f745-4f92-a76b-4f2b9d4dded1",
-		"PUBLIC_SITE_URL": "https://vikora-web-local.vikora-info.workers.dev",
+		"PUBLIC_SITE_URL": "https://www.vikora.vn.ua",
 		"TELEGRAM_MANAGER_CHAT_ID": "8367307416",
 		"TELEGRAM_BOT_USERNAME": "Vikora_servis_bot"
 	},
@@ -65,38 +71,6 @@
 		"crons": [
 			"0 * * * *"
 		]
-	},
-	// Workers Builds previews (non-production branches). Previews do NOT inherit top-level
-	// settings; no queue consumers or crons here. Shares the local/test D1 database.
-	"previews": {
-		"observability": {
-			"enabled": true
-		},
-		"vars": {
-			"APP_ENV": "local",
-			"ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000,https://vikora-web-local.vikora-info.workers.dev",
-			"TURNSTILE_BYPASS": "true",
-			"NOTION_DATA_SOURCE_ID": "",
-			"PUBLIC_SITE_URL": "https://vikora-web-local.vikora-info.workers.dev",
-			"TELEGRAM_MANAGER_CHAT_ID": "",
-			"TELEGRAM_BOT_USERNAME": "Vikora_servis_bot"
-		},
-		"d1_databases": [
-			{
-				"binding": "DB",
-				"database_name": "vikora_db",
-				"database_id": "6ab96508-1456-474e-91b6-8557eaeaac07",
-				"migrations_dir": "migrations"
-			}
-		],
-		"queues": {
-			"producers": [
-				{
-					"binding": "EVENT_QUEUE",
-					"queue": "vikora-events-local"
-				}
-			]
-		}
 	},
 	"env": {
 		"staging": {
@@ -149,65 +123,6 @@
 						"max_batch_size": 10,
 						"max_retries": 5,
 						"dead_letter_queue": "vikora-events-dlq-staging"
-					}
-				]
-			},
-			"triggers": {
-				"crons": [
-					"0 * * * *"
-				]
-			}
-		},
-		"production": {
-			"name": "vikora-api-prod",
-			"ratelimits": [
-				{
-					"name": "PUBLIC_RATE_LIMITER",
-					"namespace_id": "42121",
-					"simple": {
-						"limit": 120,
-						"period": 60
-					}
-				},
-				{
-					"name": "LEAD_RATE_LIMITER",
-					"namespace_id": "42122",
-					"simple": {
-						"limit": 20,
-						"period": 60
-					}
-				}
-			],
-			"vars": {
-				"APP_ENV": "production",
-				"ALLOWED_ORIGINS": "https://vikora-web.vikora-info.workers.dev",
-				"PUBLIC_SITE_URL": "https://vikora-web.vikora-info.workers.dev",
-				"TURNSTILE_BYPASS": "false",
-				"NOTION_DATA_SOURCE_ID": "",
-				"TELEGRAM_MANAGER_CHAT_ID": "8367307416",
-				"TELEGRAM_BOT_USERNAME": "Vikora_servis_bot"
-			},
-			"d1_databases": [
-				{
-					"binding": "DB",
-					"database_name": "vikora-production",
-					"database_id": "22222222-2222-2222-2222-222222222222",
-					"migrations_dir": "migrations"
-				}
-			],
-			"queues": {
-				"producers": [
-					{
-						"binding": "EVENT_QUEUE",
-						"queue": "vikora-events"
-					}
-				],
-				"consumers": [
-					{
-						"queue": "vikora-events",
-						"max_batch_size": 10,
-						"max_retries": 5,
-						"dead_letter_queue": "vikora-events-dlq"
 					}
 				]
 			},
