@@ -16,7 +16,8 @@ function backendBinding(): ServiceBinding | undefined {
   }
 }
 
-export async function proxyToBackend(request: Request, path: string): Promise<Response> {
+/** body: already read (and validated) request body; read from the request when omitted. */
+export async function proxyToBackend(request: Request, path: string, body?: ArrayBuffer): Promise<Response> {
   const search = new URL(request.url).search;
   const headers = new Headers();
   for (const name of FORWARD_REQUEST) {
@@ -27,7 +28,7 @@ export async function proxyToBackend(request: Request, path: string): Promise<Re
   const init: RequestInit = {
     method: request.method,
     headers,
-    body: hasBody ? await request.arrayBuffer() : undefined,
+    body: hasBody ? body ?? await request.arrayBuffer() : undefined,
     redirect: 'manual',
   };
   const binding = backendBinding();

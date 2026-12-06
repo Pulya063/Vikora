@@ -16,8 +16,14 @@ const bareTag = (tag: string) => tag.trim().replace(/^W\//, '');
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> {
     const url = new URL(request.url);
-    if (url.hostname === 'vikora.vn.ua') {
-      url.hostname = CANONICAL_HOST;
+    // One hop to the canonical origin: http -> https and apex -> www (local development stays on http).
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (url.hostname === 'vikora.vn.ua' || (url.protocol === 'http:' && !local)) {
+      if (url.hostname === 'vikora.vn.ua') url.hostname = CANONICAL_HOST;
+      url.protocol = 'https:';
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return Response.json({ detail: 'Для надсилання даних потрібне HTTPS-з’єднання' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+      }
       return Response.redirect(url.toString(), 301);
     }
     const response = await (openNext as Handler).fetch(request, env, ctx);

@@ -7,6 +7,17 @@ import type { Env, QueueEventMessage } from './types/env';
 
 export const app = new Hono<{ Bindings: Env }>();
 app.use('*', securityHeaders());
+// HTTPS only on deployed environments: plain-HTTP GETs are redirected, anything carrying data is refused.
+app.use('*', async (context, next) => {
+  const url = new URL(context.req.url);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.protocol !== 'http:' || local || (context.env.APP_ENV !== 'production' && context.env.APP_ENV !== 'staging')) return next();
+  if (context.req.method === 'GET' || context.req.method === 'HEAD') {
+    url.protocol = 'https:';
+    return context.redirect(url.toString(), 301);
+  }
+  throw new HttpProblem(400, 'Для надсилання даних потрібне HTTPS-з’єднання');
+});
 app.use('/api/*', strictCors());
 app.get('/health', async (context) => {
   await context.env.DB.prepare('SELECT 1').first();
