@@ -18,6 +18,10 @@ const config: NextConfig = {
     {key:'Strict-Transport-Security',value:'max-age=31536000'},
     {key:'Content-Security-Policy',value:"object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"},
     {key:'Permissions-Policy',value:'camera=(), microphone=(), geolocation=()'}
+  ]},
+  // The Telegram Mini App page is framed by Telegram Web; CSP frame-ancestors supersedes X-Frame-Options.
+  { source: '/tg/:path*', headers: [
+    {key:'Content-Security-Policy',value:"object-src 'none'; base-uri 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org; form-action 'self'"}
   ]}]; }
 };
 export default (phase: string): NextConfig => ({

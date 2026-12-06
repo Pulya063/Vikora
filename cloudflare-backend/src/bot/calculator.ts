@@ -6,7 +6,7 @@ import { getSession, saveSession } from '../db/repositories/admin.repository';
 import { listActivePrices } from '../db/repositories/public.repository';
 import { calculateEstimate, publicPrices } from '../services/prices.service';
 import type { Env } from '../types/env';
-import { configurationSchema } from '../validation';
+import { configurationSchema, type Configuration } from '../validation';
 
 // Window estimate inside the bot, available to every private-chat user (admins included).
 // Construction / profile / glass are chosen with stateless buttons (state lives in callback
@@ -17,6 +17,9 @@ type ConstructionKey = keyof typeof CONSTRUCTIONS;
 const GLASS_LABELS: Record<string, string> = { standard: 'Стандартний', energy_saving: 'Енергозберігаючий', solar_control: 'Сонцезахисний' };
 export const CALC_STATE = 'calc_size';
 export const CALC_START = 'calc:start';
+/** Session state holding the last estimate, so 'Залишити заявку' can attach it. */
+export const CALC_DONE = 'calc_done';
+export const LEAD_START = 'req:start';
 
 const isConstruction = (value: string): value is ConstructionKey => value in CONSTRUCTIONS;
 
@@ -74,6 +77,17 @@ export async function handleCalculator(env: Env, ctx: Context): Promise<boolean>
     return true;
   }
 
+  // Result of the Mini App calculator (Telegram.WebApp.sendData from the reply-keyboard button).
+  const webAppData = (ctx.message as { web_app_data?: { data?: unknown } } | undefined)?.web_app_data?.data;
+  if (typeof webAppData === 'string') {
+    let payload: unknown = null;
+    try { payload = (JSON.parse(webAppData) as { configuration?: unknown }).configuration; } catch { /* rejected below */ }
+    const parsed = configurationSchema.safeParse(payload);
+    if (!parsed.success) { await ctx.reply(`${parsed.error.issues[0]?.message ?? 'Некоректні параметри'}. Змініть параметри в калькуляторі.`); return true; }
+    await replyWithEstimate(env, ctx, userId, parsed.data);
+    return true;
+  }
+
   const text = ctx.message?.text;
   if (text === undefined || text.startsWith('/')) return false;
   const session = await getSession(env.DB, userId);
@@ -90,32 +104,42 @@ export async function handleCalculator(env: Env, ctx: Context): Promise<boolean>
     glass_unit: saved.glass, dimensions: { width_mm: Number(size[1]), height_mm: Number(size[2]) },
   });
   if (!parsed.success) { await ctx.reply(`${parsed.error.issues[0]?.message ?? 'Некоректні розміри'}. Спробуйте інші розміри.`); return true; }
+  await replyWithEstimate(env, ctx, userId, parsed.data);
+  return true;
+}
 
+const OPENING_LABELS: Record<string, string> = { fixed: 'глуха', turn: 'поворотна', tilt_turn: 'поворотно-відкидна' };
+
+/** Prices a validated configuration, remembers it for a lead and replies with the estimate. */
+async function replyWithEstimate(env: Env, ctx: Context, userId: number, config: Configuration): Promise<void> {
   let estimate: ReturnType<typeof calculateEstimate>;
   try {
     const prices = await cachedJson(publicCacheKeys.prices, async () => publicPrices(await listActivePrices(env.DB)));
-    estimate = calculateEstimate(parsed.data, prices);
+    estimate = calculateEstimate(config, prices);
   } catch (error) {
-    await ctx.reply(error instanceof PricingInputError ? `${error.message}. Залиште заявку — менеджер підбере варіант.` : 'Ціни тимчасово недоступні. Спробуйте пізніше.');
-    return true;
+    await saveSession(env.DB, userId, 'menu', {});
+    await ctx.reply(error instanceof PricingInputError ? `${error.message}. Залиште заявку — менеджер підбере варіант.` : 'Ціни тимчасово недоступні. Спробуйте пізніше.',
+      { reply_markup: new InlineKeyboard().text('Залишити заявку', LEAD_START) });
+    return;
   }
-  await saveSession(env.DB, userId, 'menu', {});
-  const config = parsed.data;
+  await saveSession(env.DB, userId, CALC_DONE, { configuration: config });
   const product = products.find((item) => item.id === config.profile);
-  const keyboard = new InlineKeyboard();
+  const services = [config.services_requested.delivery && 'доставка', config.services_requested.installation && 'монтаж'].filter(Boolean);
+  const keyboard = new InlineKeyboard().text('Залишити заявку з цим розрахунком', LEAD_START).row();
   const order = siteUrl(env, `/calculator?profile=${config.profile}&w=${config.dimensions.width_mm}&h=${config.dimensions.height_mm}&s=${config.sections}`);
-  if (order) keyboard.url('Оформити заявку на сайті', order).row();
+  if (order) keyboard.url('Відкрити на сайті', order).row();
   keyboard.text('Новий розрахунок', CALC_START);
   await ctx.reply([
     'Орієнтовна вартість вікна',
     '',
-    `${CONSTRUCTIONS[saved.construction][0]}, ${config.dimensions.width_mm}×${config.dimensions.height_mm} мм`,
+    `${CONSTRUCTIONS[config.construction][0]}, ${config.dimensions.width_mm}×${config.dimensions.height_mm} мм`,
+    config.sections > 1 ? `Відкривання: ${config.opening.map((item) => OPENING_LABELS[item] ?? item).join(' / ')}` : '',
     `Профіль: ${product?.name ?? config.profile}`,
     `Склопакет: ${GLASS_LABELS[config.glass_unit] ?? config.glass_unit}`,
+    services.length ? `Послуги: ${services.join(', ')} (розраховуються окремо)` : '',
     '',
     `≈ ${estimate.estimated_product_price_uah.toLocaleString('uk-UA')} грн`,
     estimate.breakdown.minimum_applied ? 'Застосовано мінімальну вартість замовлення.' : '',
     'Без доставки та монтажу. Точну ціну підтвердить менеджер після заміру.',
   ].filter((line, index, lines) => line !== '' || lines[index - 1] !== '').join('\n'), { reply_markup: keyboard });
-  return true;
 }

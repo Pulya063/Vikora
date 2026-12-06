@@ -1,0 +1,175 @@
+import { Bot, InlineKeyboard, Keyboard, type Context } from 'grammy';
+import { getSession, saveSession } from '../db/repositories/admin.repository';
+import { createLead } from '../db/repositories/leads.repository';
+import { listActivePrices } from '../db/repositories/public.repository';
+import { dispatchPendingOutbox } from '../jobs/outbox';
+import { calculateEstimate, publicPrices } from '../services/prices.service';
+import type { Env } from '../types/env';
+import { configurationSchema, leadSchema, type Configuration } from '../validation';
+import { CALC_DONE, CALC_START, LEAD_START } from './calculator';
+
+// Lead requests from ordinary chat messages: any text a visitor writes becomes the comment of a
+// lead; the bot then asks for a name and a phone (one-tap contact sharing) and stores the lead
+// exactly like the website form does (D1 + outbox → manager chat and Notion).
+
+export const LEAD_NAME = 'lead_name';
+export const LEAD_PHONE = 'lead_phone';
+export const BUTTONS = { calculator: '🧮 Калькулятор', lead: '📝 Залишити заявку', contacts: '📞 Контакти', cancel: 'Скасувати' } as const;
+/** A visitor who sent a lead this recently gets follow-up messages forwarded instead of a new lead. */
+const FOLLOW_UP_MINUTES = 30;
+
+type LeadDraft = { comment?: string | undefined; configuration?: Configuration | undefined; name?: string | undefined };
+
+function siteUrl(env: Env, path: string): string | null {
+  try {
+    const base = new URL(env.PUBLIC_SITE_URL ?? '');
+    return base.protocol === 'https:' ? new URL(path, base).toString() : null;
+  } catch { return null; }
+}
+
+/** Persistent reply keyboard for visitors: Mini App calculator, lead request, contacts. */
+export function mainKeyboard(env: Env): Keyboard {
+  const keyboard = new Keyboard();
+  const miniApp = siteUrl(env, '/tg/calculator');
+  if (miniApp) keyboard.webApp(BUTTONS.calculator, miniApp).row();
+  return keyboard.text(BUTTONS.lead).text(BUTTONS.contacts).resized().persistent();
+}
+
+function draftOf(dataJson: string): LeadDraft {
+  try {
+    const data = JSON.parse(dataJson) as Record<string, unknown>;
+    const configuration = configurationSchema.safeParse(data.configuration);
+    return {
+      comment: typeof data.comment === 'string' ? data.comment : undefined,
+      name: typeof data.name === 'string' ? data.name : undefined,
+      configuration: configuration.success ? configuration.data : undefined,
+    };
+  } catch { return {}; }
+}
+
+function contactHandle(ctx: Context): string {
+  return ctx.from?.username ? `@${ctx.from.username}` : `tg id ${ctx.from!.id}`;
+}
+
+async function recentLead(env: Env, handle: string): Promise<string | null> {
+  const row = await env.DB.prepare(
+    `SELECT public_id FROM leads WHERE contact_handle=? AND preferred_contact='Telegram'
+     AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ','now','-${FOLLOW_UP_MINUTES} minutes') ORDER BY created_at DESC LIMIT 1`,
+  ).bind(handle).first<{ public_id: string }>();
+  return row?.public_id ?? null;
+}
+
+async function forwardFollowUp(env: Env, publicId: string, handle: string, text: string): Promise<boolean> {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_MANAGER_CHAT_ID) return false;
+  const bot = new Bot(env.TELEGRAM_BOT_TOKEN, { client: { timeoutSeconds: 15, fetch: (input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init) } });
+  await bot.api.sendMessage(env.TELEGRAM_MANAGER_CHAT_ID, `Доповнення до заявки ${publicId} від ${handle}:\n${text}`.slice(0, 4000));
+  return true;
+}
+
+async function askName(env: Env, ctx: Context, draft: LeadDraft, intro: string): Promise<void> {
+  await saveSession(env.DB, ctx.from!.id, LEAD_NAME, draft);
+  const keyboard = new Keyboard();
+  const firstName = ctx.from?.first_name?.trim();
+  if (firstName && firstName.length >= 2 && firstName.length <= 100) keyboard.text(firstName).row();
+  await ctx.reply(`${intro}\n\nЯк до вас звертатися?`, { reply_markup: keyboard.text(BUTTONS.cancel).resized().oneTime() });
+}
+
+async function cancel(env: Env, ctx: Context): Promise<void> {
+  await saveSession(env.DB, ctx.from!.id, 'menu', {});
+  await ctx.reply('Заявку скасовано. Напишіть повідомлення будь-коли — ми його отримаємо.', { reply_markup: mainKeyboard(env) });
+}
+
+async function submit(env: Env, ctx: Context, draft: LeadDraft, phone: string): Promise<void> {
+  const handle = contactHandle(ctx);
+  const configuration = draft.configuration ?? null;
+  let pricingVersion: string | null = null;
+  const priceRows = await listActivePrices(env.DB);
+  if (configuration) {
+    try { pricingVersion = calculateEstimate(configuration, await publicPrices(priceRows)).pricing_version; } catch { /* lead keeps the comment only */ }
+  }
+  const parsed = leadSchema.safeParse({
+    name: draft.name, phone, city: '', preferred_contact: 'Telegram', contact_handle: handle,
+    comment: [draft.comment, 'Заявка з Telegram-бота'].filter(Boolean).join('\n\n'),
+    configuration: pricingVersion ? configuration : null, pricing_version: pricingVersion,
+    needs_delivery: configuration?.services_requested.delivery ?? false,
+    needs_installation: configuration?.services_requested.installation ?? false,
+    // The visitor sent the data to the bot to be contacted; Turnstile does not apply to Telegram.
+    consent: true, turnstile_token: 'telegram-bot',
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    await ctx.reply(issue?.path[0] === 'phone' ? 'Вкажіть український номер у форматі +380XXXXXXXXX або натисніть «Надіслати номер».' : `${issue?.message ?? 'Перевірте дані'}. Спробуйте ще раз.`);
+    return;
+  }
+  // The Telegram update id makes webhook retries idempotent.
+  const { lead, created } = await createLead(env.DB, parsed.data, `telegram-update-${ctx.update.update_id}`, priceRows);
+  await saveSession(env.DB, ctx.from!.id, 'menu', {});
+  if (created) await dispatchPendingOutbox(env, 5).catch(() => 0);
+  await ctx.reply([
+    `Дякуємо, ${lead.name}! Заявку ${lead.public_id} прийнято.`,
+    lead.estimated_product_price_uah === null ? '' : `Орієнтовна вартість: ≈ ${lead.estimated_product_price_uah.toLocaleString('uk-UA')} грн.`,
+    'Менеджер зв’яжеться з вами найближчим часом. Якщо хочете щось додати — просто напишіть сюди.',
+  ].filter(Boolean).join('\n'), { reply_markup: mainKeyboard(env) });
+}
+
+/**
+ * Lead flow for every private-chat user. Free text starts a lead only when allowFreeText is set
+ * (visitors, not admins). Returns false when the update is not for this flow.
+ */
+export async function handleLead(env: Env, ctx: Context, options: { allowFreeText: boolean }): Promise<boolean> {
+  const userId = ctx.from?.id;
+  if (!userId) return false;
+  const data = ctx.callbackQuery?.data;
+  const text = ctx.message?.text?.trim();
+
+  if (data === LEAD_START || text === BUTTONS.lead || text?.split(/[\s@]/, 1)[0]?.toLowerCase() === '/order') {
+    const session = await getSession(env.DB, userId);
+    const draft = session.state === CALC_DONE ? { configuration: draftOf(session.data_json).configuration } : {};
+    if (ctx.callbackQuery) await ctx.answerCallbackQuery();
+    await askName(env, ctx, draft, draft.configuration ? 'Оформимо заявку з вашим розрахунком.' : 'Залишимо заявку для менеджера.');
+    return true;
+  }
+  if (text === BUTTONS.calculator) {
+    // The reply-keyboard button opens the Mini App; plain text means the client cannot open it.
+    await ctx.reply('Розрахуємо тут, у чаті:', { reply_markup: new InlineKeyboard().text('Розрахувати вікно', CALC_START) });
+    return true;
+  }
+
+  const contact = ctx.message?.contact;
+  if (text === undefined && !contact) return false;
+  const session = await getSession(env.DB, userId);
+  const inFlow = session.state === LEAD_NAME || session.state === LEAD_PHONE;
+  if (inFlow && (text === BUTTONS.cancel || text?.toLowerCase() === '/cancel')) { await cancel(env, ctx); return true; }
+
+  if (session.state === LEAD_NAME && text !== undefined && !text.startsWith('/')) {
+    const name = text.replace(/\s+/g, ' ');
+    if (name.length < 2 || name.length > 100) { await ctx.reply('Вкажіть ім’я від 2 до 100 символів.'); return true; }
+    await saveSession(env.DB, userId, LEAD_PHONE, { ...draftOf(session.data_json), name });
+    const keyboard = new Keyboard().requestContact('📱 Надіслати номер').row().text(BUTTONS.cancel).resized().oneTime();
+    await ctx.reply(`Дякуємо, ${name}! Надішліть номер телефону кнопкою нижче або напишіть його у форматі +380XXXXXXXXX.`, { reply_markup: keyboard });
+    return true;
+  }
+  if (session.state === LEAD_PHONE) {
+    if (contact) {
+      // Only the visitor's own contact: a forwarded card of someone else is not consent.
+      if (contact.user_id !== userId) { await ctx.reply('Надішліть, будь ласка, власний номер кнопкою «Надіслати номер».'); return true; }
+      await submit(env, ctx, draftOf(session.data_json), contact.phone_number.startsWith('+') ? contact.phone_number : `+${contact.phone_number}`);
+      return true;
+    }
+    if (text !== undefined && !text.startsWith('/')) { await submit(env, ctx, draftOf(session.data_json), text); return true; }
+  }
+
+  if (!options.allowFreeText || text === undefined || text.startsWith('/') || !text || inFlow || text === BUTTONS.contacts) return false;
+  if (session.state !== 'menu' && session.state !== CALC_DONE) return false;
+  const handle = contactHandle(ctx);
+  const previous = await recentLead(env, handle);
+  if (previous) {
+    const forwarded = await forwardFollowUp(env, previous, handle, text).catch(() => false);
+    await ctx.reply(forwarded ? `Передали ваше повідомлення менеджеру (заявка ${previous}).` : `Ваша заявка ${previous} вже в роботі — менеджер зв’яжеться з вами.`, { reply_markup: mainKeyboard(env) });
+    return true;
+  }
+  const draft: LeadDraft = { comment: text.slice(0, 1500) };
+  if (session.state === CALC_DONE) draft.configuration = draftOf(session.data_json).configuration;
+  await askName(env, ctx, draft, 'Дякуємо за повідомлення! Передамо його менеджеру як заявку.');
+  return true;
+}

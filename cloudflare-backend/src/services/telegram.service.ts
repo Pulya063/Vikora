@@ -1,5 +1,6 @@
 import { Bot, Context, InlineKeyboard } from 'grammy';
-import { CALC_START, handleCalculator } from '../bot/calculator';
+import { CALC_START, handleCalculator, LEAD_START } from '../bot/calculator';
+import { BUTTONS, handleLead, mainKeyboard } from '../bot/lead';
 import { contactKeySchema, contactSessionSchema, contactValueSchemas, parsePriceValue, priceSessionSchema } from '../bot/validation';
 import { advanceSession, allPrices, changeContact, changePrice, contactRows, getSession, isAdmin, priceById, resetLeadDeliveries, saveSession, systemStatus } from '../db/repositories/admin.repository';
 import { recentLeads, updateLeadStatus } from '../db/repositories/leads.repository';
@@ -20,18 +21,10 @@ function parseData(session: { data_json: string }): Record<string, unknown> {
 const ADMIN_COMMANDS = ['/prices', '/leads', '/status', '/cancel'];
 const PUBLIC_CONTACT_LABELS: Record<string, string> = { phone: 'Телефон', email: 'Email', address: 'Адреса' };
 
-function siteUrl(env: Env, path: string): string | null {
-  try {
-    const base = new URL(env.PUBLIC_SITE_URL ?? '');
-    return base.protocol === 'https:' ? new URL(path, base).toString() : null;
-  } catch { return null; }
-}
-
-function publicKeyboard(env: Env): InlineKeyboard {
-  const keyboard = new InlineKeyboard().text('Розрахувати вікно', CALC_START).row();
-  const quote = siteUrl(env, '/contacts#quote');
-  if (quote) keyboard.url('Залишити заявку', quote).row();
-  return keyboard.text('Контакти', 'public:contacts');
+function publicKeyboard(): InlineKeyboard {
+  return new InlineKeyboard().text('Розрахувати вікно', CALC_START).row()
+    .text('Залишити заявку', LEAD_START).row()
+    .text('Контакти', 'public:contacts');
 }
 
 async function publicContactsText(env: Env): Promise<string> {
@@ -46,7 +39,7 @@ async function publicContactsText(env: Env): Promise<string> {
 async function handlePublic(env: Env, ctx: Context): Promise<void> {
   if (ctx.callbackQuery) {
     if (ctx.callbackQuery.data === 'public:contacts') {
-      await ctx.reply(await publicContactsText(env), { reply_markup: publicKeyboard(env) });
+      await ctx.reply(await publicContactsText(env), { reply_markup: publicKeyboard() });
       await ctx.answerCallbackQuery();
     } else {
       await ctx.answerCallbackQuery('Ця дія доступна лише адміністраторам.');
@@ -55,14 +48,14 @@ async function handlePublic(env: Env, ctx: Context): Promise<void> {
   }
   const text = ctx.message?.text?.trim() ?? '';
   const command = text.startsWith('/') ? text.split(/[\s@]/, 1)[0]!.toLowerCase() : '';
-  if (command === '/contacts') {
-    await ctx.reply(await publicContactsText(env), { reply_markup: publicKeyboard(env) });
+  if (command === '/contacts' || text === BUTTONS.contacts) {
+    await ctx.reply(await publicContactsText(env), { reply_markup: publicKeyboard() });
   } else if (ADMIN_COMMANDS.includes(command)) {
-    await ctx.reply('Ця команда доступна лише адміністраторам.', { reply_markup: publicKeyboard(env) });
+    await ctx.reply('Ця команда доступна лише адміністраторам.', { reply_markup: publicKeyboard() });
   } else if (command === '/start') {
-    await ctx.reply('Вітаємо у VIKORA! Металопластикові вікна та двері у Вінниці та області.\n\nРозрахуйте орієнтовну вартість вікна тут, у боті (/calc), або залиште заявку на сайті — менеджер зв’яжеться з вами.', { reply_markup: publicKeyboard(env) });
+    await ctx.reply('Вітаємо у VIKORA! Металопластикові вікна та двері у Вінниці та області.\n\n🧮 Калькулятор — розрахунок вартості вікна.\n📝 Залишити заявку — або просто напишіть своє питання сюди в чат, і ми передамо його менеджеру.', { reply_markup: mainKeyboard(env) });
   } else {
-    await ctx.reply('Я бот VIKORA. Оберіть дію нижче або залиште заявку на сайті — менеджер відповість вам.', { reply_markup: publicKeyboard(env) });
+    await ctx.reply('Я бот VIKORA. Напишіть своє питання текстом — ми передамо його менеджеру — або оберіть дію нижче.', { reply_markup: publicKeyboard() });
   }
 }
 
@@ -84,8 +77,11 @@ export function createAdminBot(env: Env): Bot {
     if (ctx.chat?.type !== 'private' || !ctx.from || ctx.chat.id !== ctx.from.id) return;
     // The window calculator is public: it serves admins and regular users alike.
     if (await handleCalculator(env, ctx)) return;
+    const admin = await isAdmin(env.DB, ctx.from.id);
+    // Lead requests via chat; plain text starts a lead only for visitors (admins keep their dashboard input).
+    if (await handleLead(env, ctx, { allowFreeText: !admin })) return;
     // Admins get the closed dashboard below; everyone else only the public replies.
-    if (await isAdmin(env.DB, ctx.from.id)) { await next(); return; }
+    if (admin) { await next(); return; }
     await handlePublic(env, ctx);
   });
 
@@ -223,10 +219,10 @@ export function createAdminBot(env: Env): Bot {
   return bot;
 }
 
-export async function notifyManager(env: Env, lead: { public_id: string; name: string; phone: string; city: string; preferred_contact: string; comment: string; estimated_product_price_uah: number | null }): Promise<string> {
+export async function notifyManager(env: Env, lead: { public_id: string; name: string; phone: string; city: string; preferred_contact: string; contact_handle?: string; comment: string; estimated_product_price_uah: number | null }): Promise<string> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_MANAGER_CHAT_ID) throw new Error('telegram_not_configured');
   const bot = new Bot(env.TELEGRAM_BOT_TOKEN, { client: { timeoutSeconds: 15, fetch: (input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init) } });
-  const text = [`НОВА ЗАЯВКА — ${lead.public_id}`, lead.name, lead.phone, lead.city, `Зв’язок: ${lead.preferred_contact}`, lead.estimated_product_price_uah === null ? '' : `Орієнтовно: ${lead.estimated_product_price_uah} грн`, lead.comment].filter(Boolean).join('\n').slice(0, 4000);
+  const text = [`НОВА ЗАЯВКА — ${lead.public_id}`, lead.name, lead.phone, lead.city, `Зв’язок: ${lead.preferred_contact}${lead.contact_handle ? ` (${lead.contact_handle})` : ''}`, lead.estimated_product_price_uah === null ? '' : `Орієнтовно: ${lead.estimated_product_price_uah} грн`, lead.comment].filter(Boolean).join('\n').slice(0, 4000);
   const message = await bot.api.sendMessage(env.TELEGRAM_MANAGER_CHAT_ID, text);
   return String(message.message_id);
 }

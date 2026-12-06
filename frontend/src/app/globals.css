@@ -475,4 +475,6 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
 .contact-details__note{margin-top:28px}
 .contact-details__note .caption{margin-top:0}
 @media(max-width:767px){.contact-details{padding:0 0 64px}.contact-details .contact-grid{gap:12px}.contact-details .contact-grid>a{min-height:0;padding:20px 52px 18px 18px;border-radius:18px}.contact-details .contact-grid>a::after{top:16px;right:16px;width:28px;height:28px}.contact-details__note{margin-top:20px}}
-@media(prefers-reduced-motion:reduce){.contact-details .contact-grid>a,.contact-details .contact-grid>a:hover,.contact-details .contact-grid>a:hover::after{transform:none}}
+@media(prefers-reduced-motion:reduce){.contact-details .contact-grid>a,.contact-details .contact-grid>a:hover,.contact-details .contact-grid>a:hover::after{transform:none}}/* Telegram Mini App (/tg/calculator): no site chrome inside the Telegram webview. */
+.tg-app .header,.tg-app footer,.tg-app .contact-rail,.tg-app .skip{display:none}
+.tg-main{padding-top:20px}.tg-intro{margin-bottom:20px}.tg-intro h1{font-size:clamp(26px,7vw,40px);margin:8px 0}

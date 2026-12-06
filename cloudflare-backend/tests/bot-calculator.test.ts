@@ -66,10 +66,10 @@ describe('Telegram window calculator', () => {
     }, await publicPrices(await listActivePrices(db)));
     expect(result.text).toContain(`≈ ${expected.estimated_product_price_uah.toLocaleString('uk-UA')} грн`);
     expect(result.reply_markup!.inline_keyboard.flat().map((button) => button.url ?? button.callback_data)).toEqual([
-      'https://vikora.example/calculator?profile=grand-pro&w=1400&h=1200&s=2', 'calc:start',
+      'req:start', 'https://vikora.example/calculator?profile=grand-pro&w=1400&h=1200&s=2', 'calc:start',
     ]);
-    // The size step is finished: further text gets the ordinary public reply, no admin data.
-    expect(await db.prepare('SELECT state FROM bot_sessions WHERE telegram_user_id=?').bind(visitorId).first()).toMatchObject({ state: 'menu' });
+    // The size step is finished: the estimate is kept for a lead request; no admin data is exposed.
+    expect(await db.prepare('SELECT state FROM bot_sessions WHERE telegram_user_id=?').bind(visitorId).first()).toMatchObject({ state: 'calc_done' });
     expect(await db.prepare('SELECT count(*) AS n FROM bot_admins').first()).toMatchObject({ n: 0 });
   });
 
