@@ -10,7 +10,7 @@ import {accessoryDetails} from '@/lib/accessoryDetails';
 
 export const metadata:Metadata={
  title:'Комплектуючі для вікон',
- description:'Москітні сітки, підвіконня, відливи, ручки, дитячі замки, фурнітура та склопакети у Вінниці й області.'
+ description:'Москітні сітки, підвіконня, відливи, ручки, дитячі замки, фурнітура та склопакети у Гайсинському районі.'
 };
 
 export default function Page(){return <main id="main" className="panels">

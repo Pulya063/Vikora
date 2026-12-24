@@ -201,7 +201,6 @@ footer a:hover{color:#fff;opacity:.78}
 .mesh-preview-label span:last-child{letter-spacing:0}
 .mesh-frame{width:100%;max-width:570px;aspect-ratio:1/1;margin:28px auto;padding:clamp(30px,4vw,48px);display:grid;place-items:center;overflow:hidden;border-radius:24px;background:radial-gradient(circle at 50% 42%,#fdfcf8,#e0e4da);box-shadow:inset 0 1px 0 #fff,0 20px 38px #1e29151c}
 .mesh-frame img{display:block;width:100%;height:100%;margin:auto;object-fit:contain;object-position:50% 50%;filter:drop-shadow(0 14px 14px #1c241b26)}
-.mesh-image--door{transform:translateX(-2%)}
 .mesh-preview>p{font-size:10px;line-height:1.7;max-width:400px;margin:auto;text-align:center}
 .segmented-control{padding:5px;display:flex;gap:4px;border:1px solid #dfe1d4;border-radius:999px;background:#e9ebdf;box-shadow:inset 0 2px 5px #27331408}
 .segmented-control button{flex:1;border-radius:999px;min-height:44px;padding:10px;color:var(--muted);font-size:12px;background:transparent;transition:background .2s,box-shadow .2s}
@@ -717,8 +716,18 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
 .panels .product-hero-actions{flex-wrap:wrap;gap:12px 14px}
 .panels .product-hero-actions .text-link{padding:12px 8px}
 @media(max-width:767px){
- .panels>.trust-stats{width:min(100% - 32px,520px)}
- .panels>.trust-stats .stat{padding:18px 10px}
+ /* Same edges as the header and hero card (14px); equal cells, and every value fits on one line */
+ .panels>.trust-stats{width:calc(100% - 12px)}
+ .panels>.trust-stats .stat-row{width:100%;padding:0 10px;grid-auto-rows:1fr}
+ .panels>.trust-stats .stat{gap:8px;padding:20px 8px}
+ .panels>.trust-stats .stat span{max-width:15ch}
+ .panels>.trust-stats .stat strong{font-size:clamp(20px,6.4vw,28px);white-space:nowrap;overflow-wrap:normal}
  .panels .profile-cutaway .split{align-items:stretch}
  .panels .product-hero-actions{align-items:flex-start}
 }
+
+/* Facts band: spacing separates the numbers, no rules; also overrides the tablet border */
+.panels .fact-row article,.panels .fact-row article:first-child,.panels .fact-row article:nth-child(3){border:0}
+/* The net keeps inside its frame, centred; the mask fades the photo's shadow, which ended in a hard edge */
+.panels .mesh-frame{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.panels .mesh-frame img{min-height:0;-webkit-mask-image:linear-gradient(90deg,#000 69%,transparent 86%);mask-image:linear-gradient(90deg,#000 69%,transparent 86%)}

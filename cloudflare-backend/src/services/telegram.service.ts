@@ -80,7 +80,7 @@ async function handlePublic(env: Env, ctx: Context): Promise<void> {
   } else if (ADMIN_COMMANDS.includes(command)) {
     await ctx.reply('Ця команда доступна лише адміністраторам.', { reply_markup: publicKeyboard() });
   } else if (command === '/start') {
-    await ctx.reply('Вітаємо у VIKORA! Металопластикові вікна та двері у Вінниці та області.\n\n🧮 Калькулятор — розрахунок вартості вікна.\n📝 Залишити заявку — або просто напишіть своє питання сюди в чат, і ми передамо його менеджеру.', { reply_markup: mainKeyboard(env) });
+    await ctx.reply('Вітаємо у VIKORA! Металопластикові вікна та двері у Гайсинському районі.\n\n🧮 Калькулятор — розрахунок вартості вікна.\n📝 Залишити заявку — або просто напишіть своє питання сюди в чат, і ми передамо його менеджеру.', { reply_markup: mainKeyboard(env) });
   } else {
     await ctx.reply('Я бот VIKORA. Напишіть своє питання текстом — ми передамо його менеджеру — або оберіть дію нижче.', { reply_markup: publicKeyboard() });
   }

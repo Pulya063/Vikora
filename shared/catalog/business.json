@@ -2,7 +2,7 @@
   "name": "VIKORA",
   "subtitle": "ВІКНА ТА ДВЕРІ",
   "supplier": {"name": "LUVIN", "wording": "Працюємо з продукцією LUVIN"},
-  "serviceArea": ["Вінницька область"],
+  "serviceArea": ["Гайсинський район"],
   "isMock": true,
   "contacts": {
     "phone": "+380 67 424 33 25",
