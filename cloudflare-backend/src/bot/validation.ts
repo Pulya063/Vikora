@@ -31,3 +31,27 @@ export function parsePriceValue(input: string, coefficient: boolean): number | n
   if (coefficient ? value < 0.1 || value > 10 : value < 0 || value > 100_000) return null;
   return Math.round(value * 1_000_000);
 }
+
+const editableCategory = z.enum(['construction', 'profile', 'glass', 'opening', 'accessory']);
+export const priceAddSessionSchema = z.object({
+  category: editableCategory,
+  label: z.string().min(2).max(60).optional(),
+  key: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/).optional(),
+  valueMicros: z.number().int().nonnegative().optional(),
+});
+export const priceRemoveSessionSchema = z.object({ id: version, version, label: z.string() });
+
+/** Position name typed by the admin: 2–60 printable characters. */
+export const positionLabelSchema = text.pipe(z.string().min(2).max(60));
+
+const UA_LATIN: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l',
+  м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia',
+};
+
+/** Stable latin key for a new position, derived from its Ukrainian name (e.g. «Ламінація» → laminatsiia). */
+export function positionKey(label: string): string {
+  const key = [...label.toLowerCase()].map((char) => UA_LATIN[char] ?? char).join('')
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40).replace(/_+$/, '');
+  return key || `item_${crypto.randomUUID().slice(0, 8)}`;
+}

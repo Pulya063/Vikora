@@ -3,6 +3,7 @@ import type {Configuration, Estimate} from './types';
 import {products} from './data';
 
 export type {PublicPrices} from '../../../shared/pricing';
+export {hasPrice} from '../../../shared/pricing';
 
 export function parseConfiguration(value:unknown):Configuration {
   const invalid=()=>{throw new Error('Перевірте комплектацію та розміри вікна')};

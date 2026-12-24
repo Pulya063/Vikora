@@ -75,6 +75,9 @@
 	"env": {
 		"staging": {
 			"name": "vikora-api-staging",
+			// Never inherit the production custom domain: a staging deploy would take it over.
+			"routes": [],
+			"workers_dev": true,
 			"ratelimits": [
 				{
 					"name": "PUBLIC_RATE_LIMITER",
@@ -106,7 +109,7 @@
 				{
 					"binding": "DB",
 					"database_name": "vikora-staging",
-					"database_id": "11111111-1111-1111-1111-111111111111",
+					"database_id": "e999a10d-2510-4258-9260-bede156be9fb",
 					"migrations_dir": "migrations"
 				}
 			],

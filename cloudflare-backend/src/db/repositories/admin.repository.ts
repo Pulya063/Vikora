@@ -51,7 +51,9 @@ export async function advanceSession(db: D1Database, userId: number, from: strin
   return result.meta.changes === 1;
 }
 
-function claimConfirmation(db: D1Database, actorId: number, kind: 'price' | 'contact', nonce: string, operationId: string): D1PreparedStatement {
+type ConfirmKind = 'price' | 'contact' | 'price_add' | 'price_remove';
+
+function claimConfirmation(db: D1Database, actorId: number, kind: ConfirmKind, nonce: string, operationId: string): D1PreparedStatement {
   return db.prepare(`UPDATE bot_sessions SET state='applying',nonce=? WHERE telegram_user_id=? AND state=? AND nonce=? AND expires_at > ${NOW}
     AND EXISTS (SELECT 1 FROM bot_admins WHERE telegram_user_id=? AND active=1)`)
     .bind(operationId, actorId, `${kind}_confirm`, nonce, actorId);
@@ -113,6 +115,73 @@ export async function changeContact(db: D1Database, key: string, value: string |
   statements.push(finishConfirmation(db, actorId, operationId));
   const results = await db.batch(statements);
   return results[2]?.meta.changes === 1;
+}
+
+/** Categories the admin may extend or shrink; base prices (area, minimum) are always required. */
+export const EDITABLE_PRICE_CATEGORIES = ['construction', 'profile', 'glass', 'opening', 'accessory'] as const;
+export type EditablePriceCategory = (typeof EDITABLE_PRICE_CATEGORIES)[number];
+export const COEFFICIENT_CATEGORIES: readonly string[] = ['construction', 'profile', 'glass'];
+
+export type AddPriceResult = 'added' | 'exists' | 'stale';
+
+/** Adds a price position, or re-enables a previously removed one with the same key. Audited, confirmed once. */
+export async function addPrice(db: D1Database, input: { category: EditablePriceCategory; key: string; label: string; valueMicros: number }, actorId: number, nonce: string): Promise<AddPriceResult> {
+  const { category, key, label, valueMicros } = input;
+  const coefficient = COEFFICIENT_CATEGORIES.includes(category);
+  if (!EDITABLE_PRICE_CATEGORIES.includes(category) || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(key) || !label.trim() || label.length > 60
+    || !Number.isSafeInteger(valueMicros) || (coefficient ? valueMicros < 100_000 || valueMicros > 10_000_000 : valueMicros < 0 || valueMicros > 100_000_000_000)) return 'stale';
+  const operationId = crypto.randomUUID();
+  const results = await db.batch([
+    claimConfirmation(db, actorId, 'price_add', nonce, operationId),
+    db.prepare(`INSERT INTO audit_logs(id,actor_type,actor_id,action,entity_type,entity_id,old_value_json,new_value_json)
+      SELECT ?,'telegram_admin',?,'price.added','price',?,NULL,json_object('category',?,'key',?,'label',?,'value_micros',?)
+      WHERE NOT EXISTS (SELECT 1 FROM prices WHERE category=? AND key=? AND active=1)
+      AND EXISTS (SELECT 1 FROM bot_sessions WHERE telegram_user_id=? AND state='applying' AND nonce=?)`)
+      .bind(operationId, String(actorId), `${category}:${key}`, category, key, label, valueMicros, category, key, actorId, operationId),
+    db.prepare(`INSERT INTO prices(category,key,label,value_micros,unit,last_operation_id)
+      SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM audit_logs WHERE id=?)
+      ON CONFLICT(category,key) DO UPDATE SET label=excluded.label,value_micros=excluded.value_micros,unit=excluded.unit,active=1,
+        version=prices.version+1,last_operation_id=excluded.last_operation_id,updated_at=${NOW} WHERE prices.active=0`)
+      .bind(category, key, label, valueMicros, coefficient ? 'coefficient' : 'UAH', operationId, operationId),
+    finishConfirmation(db, actorId, operationId),
+  ]);
+  if (results[2]?.meta.changes === 1) return 'added';
+  return results[0]?.meta.changes === 1 ? 'exists' : 'stale';
+}
+
+export type RemovePriceResult = 'removed' | 'last' | 'stale';
+
+/** Hides a price position from the site (active=0). The last position of a category cannot be removed. */
+export async function removePrice(db: D1Database, id: number, expectedVersion: number, actorId: number, nonce: string): Promise<RemovePriceResult> {
+  const operationId = crypto.randomUUID();
+  const results = await db.batch([
+    claimConfirmation(db, actorId, 'price_remove', nonce, operationId),
+    db.prepare(`INSERT INTO audit_logs(id,actor_type,actor_id,action,entity_type,entity_id,old_value_json,new_value_json)
+      SELECT ?,'telegram_admin',?,'price.removed','price',category||':'||key,json_object('label',label,'value_micros',value_micros,'version',version),json_object('active',0,'version',version+1)
+      FROM prices p WHERE id=? AND version=? AND active=1 AND category IN (${EDITABLE_PRICE_CATEGORIES.map(() => '?').join(',')})
+      AND (SELECT COUNT(*) FROM prices o WHERE o.category=p.category AND o.active=1) > 1
+      AND EXISTS (SELECT 1 FROM bot_sessions WHERE telegram_user_id=? AND state='applying' AND nonce=?)`)
+      .bind(operationId, String(actorId), id, expectedVersion, ...EDITABLE_PRICE_CATEGORIES, actorId, operationId),
+    db.prepare(`UPDATE prices SET active=0,version=version+1,last_operation_id=?,updated_at=${NOW} WHERE id=? AND EXISTS(SELECT 1 FROM audit_logs WHERE id=?)`)
+      .bind(operationId, id, operationId),
+    finishConfirmation(db, actorId, operationId),
+  ]);
+  if (results[2]?.meta.changes === 1) return 'removed';
+  if (results[0]?.meta.changes !== 1) return 'stale';
+  const row = await db.prepare(`SELECT (SELECT COUNT(*) FROM prices o WHERE o.category=p.category AND o.active=1) AS remaining FROM prices p WHERE id=? AND version=? AND active=1`)
+    .bind(id, expectedVersion).first<{ remaining: number }>();
+  return row && row.remaining <= 1 ? 'last' : 'stale';
+}
+
+export async function inactivePrices(db: D1Database): Promise<PriceRow[]> {
+  return (await db.prepare('SELECT id,category,key,label,value_micros,unit,active,version,updated_at FROM prices WHERE active=0 ORDER BY category,key').all<PriceRow>()).results;
+}
+
+export interface PriceChange { action: string; entity_id: string; old_value_json: string | null; new_value_json: string | null; created_at: string }
+
+export async function recentPriceChanges(db: D1Database, limit = 10): Promise<PriceChange[]> {
+  return (await db.prepare(`SELECT action,entity_id,old_value_json,new_value_json,created_at FROM audit_logs
+    WHERE action IN ('price.added','price.removed','price.changed') ORDER BY created_at DESC LIMIT ?`).bind(limit).all<PriceChange>()).results;
 }
 
 export async function priceById(db: D1Database, id: number): Promise<PriceRow | null> {

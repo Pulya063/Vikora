@@ -23,6 +23,9 @@
   "env": {
     "staging": {
       "name": "vikora-web-staging",
+      // Never inherit the production custom domains: a staging deploy would take them over.
+      "routes": [],
+      "workers_dev": true,
       "services": [
         { "binding": "WORKER_SELF_REFERENCE", "service": "vikora-web-staging" },
         { "binding": "BACKEND", "service": "vikora-api-staging" }

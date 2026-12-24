@@ -22,6 +22,28 @@ export function checkPublicGet(request: Request): void {
   if (new URL(request.url).search) throw new EdgeRejection(400, 'Параметри запиту не підтримуються');
 }
 
+/** Reads at most MAX_LEAD_BODY bytes: a chunked request has no Content-Length to check up front. */
+async function readLimited(request: Request): Promise<ArrayBuffer> {
+  const reader = request.body?.getReader();
+  if (!reader) return new ArrayBuffer(0);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_LEAD_BODY) {
+      await reader.cancel().catch(() => undefined);
+      throw new EdgeRejection(413, 'Запит завеликий');
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  return body.buffer;
+}
+
 /** Validates a lead submission and returns the exact body to forward. */
 export async function checkLeadRequest(request: Request): Promise<ArrayBuffer> {
   // HTTPS is enforced earlier by worker.ts; compare the Origin with the Host the browser used.
@@ -37,8 +59,7 @@ export async function checkLeadRequest(request: Request): Promise<ArrayBuffer> {
   if (!Number.isSafeInteger(declared) || declared < 0) throw new EdgeRejection(400, 'Некоректна довжина запиту');
   if (declared > MAX_LEAD_BODY) throw new EdgeRejection(413, 'Запит завеликий');
 
-  const body = await request.arrayBuffer();
-  if (body.byteLength > MAX_LEAD_BODY) throw new EdgeRejection(413, 'Запит завеликий');
+  const body = await readLimited(request);
   let data: unknown;
   try { data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)); } catch { throw new EdgeRejection(422, 'Некоректний JSON'); }
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new EdgeRejection(422, 'Перевірте заповнені поля.');

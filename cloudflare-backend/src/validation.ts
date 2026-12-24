@@ -51,6 +51,8 @@ export const leadSchema = z.object({
   if (value.preferred_contact === 'Telegram' && !value.contact_handle) ctx.addIssue({ code: 'custom', message: 'Для Telegram вкажіть ім’я користувача', path: ['contact_handle'] });
 });
 
-export const idempotencyKeySchema = z.string().regex(/^[A-Za-z0-9_.:-]{8,80}$/);
+/** Keys of leads created by the bot (Telegram update ids are guessable, so the public API must not accept them). */
+export const TELEGRAM_KEY_PREFIX = 'telegram-update-';
+export const idempotencyKeySchema = z.string().regex(/^[A-Za-z0-9_.:-]{8,80}$/).refine((value) => !value.startsWith(TELEGRAM_KEY_PREFIX));
 export type Configuration = z.infer<typeof configurationSchema>;
 export type LeadInput = z.infer<typeof leadSchema>;

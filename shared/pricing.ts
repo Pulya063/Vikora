@@ -6,6 +6,27 @@ const QUOTE_ONLY = new Set(['hidden_hardware']);
 
 export class PricingInputError extends Error {}
 
+/**
+ * Price positions the website / bot code can already show, per price category.
+ * A position the admin adds in Telegram that is not listed here is stored and
+ * served, but stays invisible until a developer adds it to the calculator (the
+ * admin bot lists such positions under «Для розробника»). A listed position that
+ * has no active price is hidden from the calculators.
+ */
+export const SITE_POSITIONS: Record<string, readonly string[]> = {
+  base: ['area', 'minimum'],
+  construction: ['fixed', 'single', 'double', 'triple'],
+  profile: products.map((item) => item.id),
+  glass: ['standard', 'energy_saving', 'solar_control'],
+  opening: ['fixed', 'turn', 'tilt_turn'],
+  accessory: ['warm_edge', 'child_lock', 'upgraded_hardware', 'mosquito_net', 'window_sill', 'exterior_sill'],
+};
+
+/** True when the price list has an active price for the position. */
+export function hasPrice(prices: Pick<PublicPrices, 'rules'>, category: string, key: string): boolean {
+  return typeof prices.rules[category]?.[key] === 'number';
+}
+
 export type PricingConfiguration = {
   product_type: 'window';
   profile: string;
@@ -35,7 +56,11 @@ function decimalToMicros(value: number): bigint {
 
 function rule(prices: PublicPrices, category: string, key: string): bigint {
   const value = prices.rules[category]?.[key];
-  if (value === undefined) throw new Error('Ціна цієї комплектації тимчасово недоступна');
+  if (value === undefined) {
+    // A removed position is a user-fixable choice; a missing base price is a service fault.
+    if (category === 'base') throw new Error('Ціна цієї комплектації тимчасово недоступна');
+    throw new PricingInputError('Обрана позиція зараз недоступна, оберіть інший варіант');
+  }
   return decimalToMicros(value);
 }
 

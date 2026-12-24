@@ -57,6 +57,12 @@ test('website Worker pre-validates lead submissions before the API Worker',async
   assert.equal(await status(leadRequest({...lead,turnstile_token:''})),422);
   assert.equal(await status(leadRequest({...lead,comment:'x'.repeat(2001)})),422);
   assert.equal(await status(leadRequest({...lead,comment:'x'.repeat(40000)})),413);
+  // Chunked upload without Content-Length: reading stops right after the limit instead of buffering everything.
+  let pulled=0;
+  const endless=new ReadableStream({pull(controller){pulled++;controller.enqueue(new Uint8Array(16*1024))}},{highWaterMark:0});
+  const base=leadRequest(lead);
+  assert.equal(await status(new Request(base.url,{method:'POST',headers:base.headers,body:endless,duplex:'half'})),413);
+  assert.ok(pulled<=4);
   assert.throws(()=>edge.exports.checkPublicGet(new Request('https://www.vikora.vn.ua/api/prices?bust=1')),error=>error.status===400);
   assert.doesNotThrow(()=>edge.exports.checkPublicGet(new Request('https://www.vikora.vn.ua/api/prices')));
 });

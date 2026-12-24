@@ -5,7 +5,8 @@ import { listActivePrices } from '../db/repositories/public.repository';
 import { dispatchPendingOutbox } from '../jobs/outbox';
 import { calculateEstimate, publicPrices } from '../services/prices.service';
 import type { Env } from '../types/env';
-import { configurationSchema, leadSchema, type Configuration } from '../validation';
+import { consumeQuota } from '../middleware/security';
+import { configurationSchema, leadSchema, TELEGRAM_KEY_PREFIX, type Configuration } from '../validation';
 import { CALC_DONE, CALC_START, LEAD_START } from './calculator';
 
 // Lead requests from ordinary chat messages: any text a visitor writes becomes the comment of a
@@ -17,6 +18,9 @@ export const LEAD_PHONE = 'lead_phone';
 export const BUTTONS = { calculator: '🧮 Калькулятор', lead: '📝 Залишити заявку', contacts: '📞 Контакти', cancel: 'Скасувати' } as const;
 /** A visitor who sent a lead this recently gets follow-up messages forwarded instead of a new lead. */
 const FOLLOW_UP_MINUTES = 30;
+/** Per Telegram user and hour: one person must not be able to flood the manager chat and Notion. */
+const LEADS_PER_HOUR = 5;
+const FOLLOW_UPS_PER_HOUR = 20;
 
 type LeadDraft = { comment?: string | undefined; configuration?: Configuration | undefined; name?: string | undefined };
 
@@ -51,9 +55,10 @@ function contactHandle(ctx: Context): string {
   return ctx.from?.username ? `@${ctx.from.username}` : `tg id ${ctx.from!.id}`;
 }
 
+// Only leads created by the bot itself: a website lead can claim any Telegram handle.
 async function recentLead(env: Env, handle: string): Promise<string | null> {
   const row = await env.DB.prepare(
-    `SELECT public_id FROM leads WHERE contact_handle=? AND preferred_contact='Telegram'
+    `SELECT public_id FROM leads WHERE contact_handle=? AND idempotency_key LIKE '${TELEGRAM_KEY_PREFIX}%'
      AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ','now','-${FOLLOW_UP_MINUTES} minutes') ORDER BY created_at DESC LIMIT 1`,
   ).bind(handle).first<{ public_id: string }>();
   return row?.public_id ?? null;
@@ -101,8 +106,13 @@ async function submit(env: Env, ctx: Context, draft: LeadDraft, phone: string): 
     await ctx.reply(issue?.path[0] === 'phone' ? 'Вкажіть український номер у форматі +380XXXXXXXXX або натисніть «Надіслати номер».' : `${issue?.message ?? 'Перевірте дані'}. Спробуйте ще раз.`);
     return;
   }
+  if (!await consumeQuota(env.DB, `bot-lead:${ctx.from!.id}`, LEADS_PER_HOUR, 3600)) {
+    await saveSession(env.DB, ctx.from!.id, 'menu', {});
+    await ctx.reply('Ви вже надіслали кілька заявок. Менеджер зв’яжеться з вами; нову заявку можна залишити за годину.', { reply_markup: mainKeyboard(env) });
+    return;
+  }
   // The Telegram update id makes webhook retries idempotent.
-  const { lead, created } = await createLead(env.DB, parsed.data, `telegram-update-${ctx.update.update_id}`, priceRows);
+  const { lead, created } = await createLead(env.DB, parsed.data, `${TELEGRAM_KEY_PREFIX}${ctx.update.update_id}`, priceRows);
   await saveSession(env.DB, ctx.from!.id, 'menu', {});
   if (created) await dispatchPendingOutbox(env, 5).catch(() => 0);
   await ctx.reply([
@@ -164,7 +174,8 @@ export async function handleLead(env: Env, ctx: Context, options: { allowFreeTex
   const handle = contactHandle(ctx);
   const previous = await recentLead(env, handle);
   if (previous) {
-    const forwarded = await forwardFollowUp(env, previous, handle, text).catch(() => false);
+    const allowed = await consumeQuota(env.DB, `bot-follow-up:${userId}`, FOLLOW_UPS_PER_HOUR, 3600);
+    const forwarded = allowed && await forwardFollowUp(env, previous, handle, text).catch(() => false);
     await ctx.reply(forwarded ? `Передали ваше повідомлення менеджеру (заявка ${previous}).` : `Ваша заявка ${previous} вже в роботі — менеджер зв’яжеться з вами.`, { reply_markup: mainKeyboard(env) });
     return true;
   }

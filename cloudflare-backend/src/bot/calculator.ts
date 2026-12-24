@@ -1,6 +1,6 @@
 import { InlineKeyboard, type Context } from 'grammy';
 import products from '../../../shared/catalog/products.json';
-import { PricingInputError } from '../../../shared/pricing';
+import { hasPrice, PricingInputError, type PublicPrices } from '../../../shared/pricing';
 import { cachedJson, publicCacheKeys } from '../cache/public-cache';
 import { getSession, saveSession } from '../db/repositories/admin.repository';
 import { listActivePrices } from '../db/repositories/public.repository';
@@ -36,9 +36,22 @@ function openings(construction: ConstructionKey): Array<'fixed' | 'tilt_turn'> {
   return Array.from({ length: sections }, (_, index) => construction === 'fixed' || index < sections - 1 ? 'fixed' : 'tilt_turn');
 }
 
-async function chooseConstruction(ctx: Context): Promise<void> {
+const loadPrices = (env: Env) => cachedJson(publicCacheKeys.prices, async () => publicPrices(await listActivePrices(env.DB)));
+
+/** Prices for filtering the buttons; without them every option is shown and pricing reports the problem later. */
+async function optionalPrices(env: Env): Promise<PublicPrices | null> {
+  try { return await loadPrices(env); } catch { return null; }
+}
+
+// Positions the admin removed in the bot are not offered.
+const offered = (prices: PublicPrices | null, category: string, key: string) => !prices || hasPrice(prices, category, key);
+
+async function chooseConstruction(env: Env, ctx: Context): Promise<void> {
+  const prices = await optionalPrices(env);
   const keyboard = new InlineKeyboard();
-  Object.entries(CONSTRUCTIONS).forEach(([key, [label]], index) => { keyboard.text(label, `calc:c:${key}`); if (index % 2 === 1) keyboard.row(); });
+  Object.entries(CONSTRUCTIONS).filter(([key]) => offered(prices, 'construction', key)
+    && openings(key as ConstructionKey).every((opening) => offered(prices, 'opening', opening)))
+    .forEach(([key, [label]], index) => { keyboard.text(label, `calc:c:${key}`); if (index % 2 === 1) keyboard.row(); });
   await ctx.reply('Розрахунок вікна\n\nКрок 1/4. Оберіть конструкцію:', { reply_markup: keyboard });
 }
 
@@ -49,7 +62,7 @@ export async function handleCalculator(env: Env, ctx: Context): Promise<boolean>
   if (!userId) return false;
 
   if (data === CALC_START || ctx.message?.text?.trim().split(/[\s@]/, 1)[0]?.toLowerCase() === '/calc') {
-    await chooseConstruction(ctx);
+    await chooseConstruction(env, ctx);
     if (ctx.callbackQuery) await ctx.answerCallbackQuery();
     return true;
   }
@@ -58,13 +71,14 @@ export async function handleCalculator(env: Env, ctx: Context): Promise<boolean>
     const [, step, construction = '', profileIndex = '', glass = ''] = data.split(':');
     const product = products[Number(profileIndex)];
     if (!isConstruction(construction)) { await ctx.answerCallbackQuery('Розрахунок застарів. Почніть знову.'); return true; }
+    const prices = step === 'c' || step === 'p' ? await optionalPrices(env) : null;
     if (step === 'c') {
       const keyboard = new InlineKeyboard();
-      products.forEach((item, index) => keyboard.text(item.name, `calc:p:${construction}:${index}`).row());
+      products.forEach((item, index) => { if (offered(prices, 'profile', item.id)) keyboard.text(item.name, `calc:p:${construction}:${index}`).row(); });
       await ctx.reply('Крок 2/4. Оберіть профільну систему:', { reply_markup: keyboard });
     } else if (step === 'p' && product) {
       const keyboard = new InlineKeyboard();
-      product.glassOptions.forEach((option) => keyboard.text(GLASS_LABELS[option] ?? option, `calc:g:${construction}:${profileIndex}:${option}`).row());
+      product.glassOptions.filter((option) => offered(prices, 'glass', option)).forEach((option) => keyboard.text(GLASS_LABELS[option] ?? option, `calc:g:${construction}:${profileIndex}:${option}`).row());
       await ctx.reply('Крок 3/4. Оберіть склопакет:', { reply_markup: keyboard });
     } else if (step === 'g' && product && product.glassOptions.includes(glass)) {
       await saveSession(env.DB, userId, CALC_STATE, { construction, profile: product.id, glass });
@@ -94,7 +108,7 @@ export async function handleCalculator(env: Env, ctx: Context): Promise<boolean>
   if (session.state !== CALC_STATE) return false;
   let saved: { construction?: string; profile?: string; glass?: string };
   try { saved = JSON.parse(session.data_json) as typeof saved; } catch { saved = {}; }
-  if (!saved.construction || !isConstruction(saved.construction)) { await chooseConstruction(ctx); return true; }
+  if (!saved.construction || !isConstruction(saved.construction)) { await chooseConstruction(env, ctx); return true; }
 
   const size = /^\s*(\d{3,4})\s*[xх×*\s]\s*(\d{3,4})\s*(мм|mm)?\s*$/iu.exec(text);
   if (!size) { await ctx.reply('Вкажіть розміри у форматі ширина×висота, наприклад 1400x1200.'); return true; }
@@ -114,8 +128,7 @@ const OPENING_LABELS: Record<string, string> = { fixed: 'глуха', turn: 'п�
 async function replyWithEstimate(env: Env, ctx: Context, userId: number, config: Configuration): Promise<void> {
   let estimate: ReturnType<typeof calculateEstimate>;
   try {
-    const prices = await cachedJson(publicCacheKeys.prices, async () => publicPrices(await listActivePrices(env.DB)));
-    estimate = calculateEstimate(config, prices);
+    estimate = calculateEstimate(config, await loadPrices(env));
   } catch (error) {
     await saveSession(env.DB, userId, 'menu', {});
     await ctx.reply(error instanceof PricingInputError ? `${error.message}. Залиште заявку — менеджер підбере варіант.` : 'Ціни тимчасово недоступні. Спробуйте пізніше.',

@@ -91,14 +91,18 @@ export async function enforceRateLimit(context: Context<AppContext>, kind: strin
   } else if (context.env.APP_ENV === 'production' || context.env.APP_ENV === 'staging') {
     throw new HttpProblem(503, 'Захист API тимчасово не налаштований', 30);
   }
+  if (!await consumeQuota(context.env.DB, key, maximum, 60)) throw new HttpProblem(429, 'Забагато запитів. Спробуйте за хвилину.', 60);
+}
+
+/** Fixed-window quota stored in D1. Returns false once `maximum` uses in the window are exceeded. */
+export async function consumeQuota(db: D1Database, key: string, maximum: number, windowSeconds: number): Promise<boolean> {
   const now = Math.floor(Date.now() / 1000);
-  const windowStart = Math.floor(now / 60);
-  const row = await context.env.DB.prepare(
+  const row = await db.prepare(
     `INSERT INTO rate_limits(key, window_start, count, expires_at) VALUES (?, ?, 1, ?)
      ON CONFLICT(key, window_start) DO UPDATE SET count = count + 1
      RETURNING count`,
-  ).bind(key, windowStart, now + 120).first<{ count: number }>();
-  if ((row?.count ?? maximum + 1) > maximum) throw new HttpProblem(429, 'Забагато запитів. Спробуйте за хвилину.', 60);
+  ).bind(key, Math.floor(now / windowSeconds), now + windowSeconds * 2).first<{ count: number }>();
+  return (row?.count ?? maximum + 1) <= maximum;
 }
 
 export async function verifyTurnstile(context: Context<AppContext>, token: string): Promise<void> {
