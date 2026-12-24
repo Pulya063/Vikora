@@ -123,6 +123,23 @@ export async function handleCalculator(env: Env, ctx: Context): Promise<boolean>
 }
 
 const OPENING_LABELS: Record<string, string> = { fixed: 'глуха', turn: 'поворотна', tilt_turn: 'поворотно-відкидна' };
+const EXTRA_LABELS: Record<string, string> = {
+  warm_edge: 'тепла дистанційна рамка', child_lock: 'дитячий замок', upgraded_hardware: 'протизламна фурнітура',
+  hidden_hardware: 'повністю прихована фурнітура activPilot Select', mosquito_net: 'москітна сітка',
+  window_sill: 'підвіконня', exterior_sill: 'відлив',
+};
+
+/** Human-readable window parameters: the visitor's estimate and the manager's lead message share it. */
+export function configurationLines(config: Configuration): string[] {
+  const product = products.find((item) => item.id === config.profile);
+  return [
+    `${CONSTRUCTIONS[config.construction][0]}, ${config.dimensions.width_mm}×${config.dimensions.height_mm} мм`,
+    config.sections > 1 ? `Відкривання: ${config.opening.map((item) => OPENING_LABELS[item] ?? item).join(' / ')}` : '',
+    `Профіль: ${product?.name ?? config.profile}`,
+    `Склопакет: ${GLASS_LABELS[config.glass_unit] ?? config.glass_unit}`,
+    config.extras.length ? `Опції: ${config.extras.map((item) => EXTRA_LABELS[item] ?? item).join(', ')}` : '',
+  ].filter(Boolean);
+}
 
 /** Prices a validated configuration, remembers it for a lead and replies with the estimate. */
 async function replyWithEstimate(env: Env, ctx: Context, userId: number, config: Configuration): Promise<void> {
@@ -136,7 +153,6 @@ async function replyWithEstimate(env: Env, ctx: Context, userId: number, config:
     return;
   }
   await saveSession(env.DB, userId, CALC_DONE, { configuration: config });
-  const product = products.find((item) => item.id === config.profile);
   const services = [config.services_requested.delivery && 'доставка', config.services_requested.installation && 'монтаж'].filter(Boolean);
   const keyboard = new InlineKeyboard().text('Залишити заявку з цим розрахунком', LEAD_START).row();
   const order = siteUrl(env, `/calculator?profile=${config.profile}&w=${config.dimensions.width_mm}&h=${config.dimensions.height_mm}&s=${config.sections}`);
@@ -145,10 +161,7 @@ async function replyWithEstimate(env: Env, ctx: Context, userId: number, config:
   await ctx.reply([
     'Орієнтовна вартість вікна',
     '',
-    `${CONSTRUCTIONS[config.construction][0]}, ${config.dimensions.width_mm}×${config.dimensions.height_mm} мм`,
-    config.sections > 1 ? `Відкривання: ${config.opening.map((item) => OPENING_LABELS[item] ?? item).join(' / ')}` : '',
-    `Профіль: ${product?.name ?? config.profile}`,
-    `Склопакет: ${GLASS_LABELS[config.glass_unit] ?? config.glass_unit}`,
+    ...configurationLines(config),
     services.length ? `Послуги: ${services.join(', ')} (розраховуються окремо)` : '',
     '',
     `≈ ${estimate.estimated_product_price_uah.toLocaleString('uk-UA')} грн`,

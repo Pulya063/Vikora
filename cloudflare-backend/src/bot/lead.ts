@@ -1,4 +1,5 @@
 import { Bot, InlineKeyboard, Keyboard, type Context } from 'grammy';
+import type { ReplyKeyboardRemove } from 'grammy/types';
 import { getSession, saveSession } from '../db/repositories/admin.repository';
 import { createLead } from '../db/repositories/leads.repository';
 import { listActivePrices } from '../db/repositories/public.repository';
@@ -22,6 +23,7 @@ const FOLLOW_UP_MINUTES = 30;
 const LEADS_PER_HOUR = 5;
 const FOLLOW_UPS_PER_HOUR = 20;
 
+type ReplyKeyboard = Keyboard | ReplyKeyboardRemove;
 type LeadDraft = { comment?: string | undefined; configuration?: Configuration | undefined; name?: string | undefined };
 
 function siteUrl(env: Env, path: string): string | null {
@@ -79,12 +81,12 @@ async function askName(env: Env, ctx: Context, draft: LeadDraft, intro: string):
   await ctx.reply(`${intro}\n\nЯк до вас звертатися?`, { reply_markup: keyboard.text(BUTTONS.cancel).resized().oneTime() });
 }
 
-async function cancel(env: Env, ctx: Context): Promise<void> {
+async function cancel(env: Env, ctx: Context, keyboard: ReplyKeyboard): Promise<void> {
   await saveSession(env.DB, ctx.from!.id, 'menu', {});
-  await ctx.reply('Заявку скасовано. Напишіть повідомлення будь-коли — ми його отримаємо.', { reply_markup: mainKeyboard(env) });
+  await ctx.reply('Заявку скасовано. Напишіть повідомлення будь-коли — ми його отримаємо.', { reply_markup: keyboard });
 }
 
-async function submit(env: Env, ctx: Context, draft: LeadDraft, phone: string): Promise<void> {
+async function submit(env: Env, ctx: Context, draft: LeadDraft, phone: string, keyboard: ReplyKeyboard): Promise<void> {
   const handle = contactHandle(ctx);
   const configuration = draft.configuration ?? null;
   let pricingVersion: string | null = null;
@@ -108,7 +110,7 @@ async function submit(env: Env, ctx: Context, draft: LeadDraft, phone: string): 
   }
   if (!await consumeQuota(env.DB, `bot-lead:${ctx.from!.id}`, LEADS_PER_HOUR, 3600)) {
     await saveSession(env.DB, ctx.from!.id, 'menu', {});
-    await ctx.reply('Ви вже надіслали кілька заявок. Менеджер зв’яжеться з вами; нову заявку можна залишити за годину.', { reply_markup: mainKeyboard(env) });
+    await ctx.reply('Ви вже надіслали кілька заявок. Менеджер зв’яжеться з вами; нову заявку можна залишити за годину.', { reply_markup: keyboard });
     return;
   }
   // The Telegram update id makes webhook retries idempotent.
@@ -119,7 +121,7 @@ async function submit(env: Env, ctx: Context, draft: LeadDraft, phone: string): 
     `Дякуємо, ${lead.name}! Заявку ${lead.public_id} прийнято.`,
     lead.estimated_product_price_uah === null ? '' : `Орієнтовна вартість: ≈ ${lead.estimated_product_price_uah.toLocaleString('uk-UA')} грн.`,
     'Менеджер зв’яжеться з вами найближчим часом. Якщо хочете щось додати — просто напишіть сюди.',
-  ].filter(Boolean).join('\n'), { reply_markup: mainKeyboard(env) });
+  ].filter(Boolean).join('\n'), { reply_markup: keyboard });
 }
 
 /**
@@ -131,6 +133,8 @@ export async function handleLead(env: Env, ctx: Context, options: { allowFreeTex
   if (!userId) return false;
   const data = ctx.callbackQuery?.data;
   const text = ctx.message?.text?.trim();
+  // Admins have no calculator, so the visitor keyboard must not come back for them.
+  const keyboardAfter: ReplyKeyboard = options.allowFreeText ? mainKeyboard(env) : { remove_keyboard: true };
 
   if (data === LEAD_START || text === BUTTONS.lead || text?.split(/[\s@]/, 1)[0]?.toLowerCase() === '/order') {
     const session = await getSession(env.DB, userId);
@@ -139,7 +143,7 @@ export async function handleLead(env: Env, ctx: Context, options: { allowFreeTex
     await askName(env, ctx, draft, draft.configuration ? 'Оформимо заявку з вашим розрахунком.' : 'Залишимо заявку для менеджера.');
     return true;
   }
-  if (text === BUTTONS.calculator) {
+  if (options.allowFreeText && text === BUTTONS.calculator) {
     // The reply-keyboard button opens the Mini App; plain text means the client cannot open it.
     await ctx.reply('Розрахуємо тут, у чаті:', { reply_markup: new InlineKeyboard().text('Розрахувати вікно', CALC_START) });
     return true;
@@ -149,7 +153,7 @@ export async function handleLead(env: Env, ctx: Context, options: { allowFreeTex
   if (text === undefined && !contact) return false;
   const session = await getSession(env.DB, userId);
   const inFlow = session.state === LEAD_NAME || session.state === LEAD_PHONE;
-  if (inFlow && (text === BUTTONS.cancel || text?.toLowerCase() === '/cancel')) { await cancel(env, ctx); return true; }
+  if (inFlow && (text === BUTTONS.cancel || text?.toLowerCase() === '/cancel')) { await cancel(env, ctx, keyboardAfter); return true; }
 
   if (session.state === LEAD_NAME && text !== undefined && !text.startsWith('/')) {
     const name = text.replace(/\s+/g, ' ');
@@ -163,10 +167,10 @@ export async function handleLead(env: Env, ctx: Context, options: { allowFreeTex
     if (contact) {
       // Only the visitor's own contact: a forwarded card of someone else is not consent.
       if (contact.user_id !== userId) { await ctx.reply('Надішліть, будь ласка, власний номер кнопкою «Надіслати номер».'); return true; }
-      await submit(env, ctx, draftOf(session.data_json), contact.phone_number.startsWith('+') ? contact.phone_number : `+${contact.phone_number}`);
+      await submit(env, ctx, draftOf(session.data_json), contact.phone_number.startsWith('+') ? contact.phone_number : `+${contact.phone_number}`, keyboardAfter);
       return true;
     }
-    if (text !== undefined && !text.startsWith('/')) { await submit(env, ctx, draftOf(session.data_json), text); return true; }
+    if (text !== undefined && !text.startsWith('/')) { await submit(env, ctx, draftOf(session.data_json), text, keyboardAfter); return true; }
   }
 
   if (!options.allowFreeText || text === undefined || text.startsWith('/') || !text || inFlow || text === BUTTONS.contacts) return false;

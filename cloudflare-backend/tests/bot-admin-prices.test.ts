@@ -40,10 +40,23 @@ async function harness() {
   };
   const press = async (data: string) => expect((await send({ callback_query: { id: `cb${updateId}`, from, chat_instance: 'ci', data, message: { message_id: 1, date: 1, chat, from } } })).status).toBe(200);
   const prices = async () => (await (await app.request('/api/prices', {}, env)).json()) as { rules: Record<string, Record<string, number>> };
-  return { db: database.db, last, buttons, message, press, prices };
+  return { db: database.db, sent, last, buttons, message, press, prices };
 }
 
 describe('Telegram admin price positions', () => {
+  it('removes the visitor keyboard for admins and answers no calculator action', async () => {
+    const { last, sent, message, press } = await harness();
+    await message('/start');
+    expect(sent().some((item) => (item.reply_markup as { remove_keyboard?: boolean } | undefined)?.remove_keyboard)).toBe(true);
+    for (const text of ['/calc', '🧮 Калькулятор']) {
+      await message(text);
+      expect(last().text).toBe('Скористайтеся /start.');
+    }
+    const before = sent().length;
+    await press('calc:start');
+    expect(sent()).toHaveLength(before);
+  });
+
   it('drops the calculator button from the admin dashboard and offers the developer list', async () => {
     const { last, buttons, message } = await harness();
     await message('/start');
@@ -97,9 +110,13 @@ describe('Telegram admin price positions', () => {
       opening: ['fixed', 'tilt_turn'], glass_unit: 'solar_control', color: 'white', extras: [], services_requested: { delivery: false, installation: false } } as const;
     expect(() => calculatePrice({ ...config, opening: [...config.opening], extras: [] }, { currency: 'UAH', is_mock: false, pricing_version: '0'.repeat(16), rules: served.rules }))
       .toThrow(PricingInputError);
-    // The in-chat calculator no longer offers it.
+    // The visitor calculator no longer offers it.
+    await db.prepare('DELETE FROM bot_admins').run();
     await press('calc:p:double:0');
-    expect(buttons(last()).map((button) => button.callback_data)).not.toContain('calc:g:double:0:solar_control');
+    const offered = buttons(last()).map((button) => button.callback_data);
+    expect(offered).toContain('calc:g:double:0:energy_saving');
+    expect(offered).not.toContain('calc:g:double:0:solar_control');
+    await db.prepare('INSERT INTO bot_admins(telegram_user_id,display_name) VALUES (?,?)').bind(adminId, 'Admin').run();
 
     await press('menu:dev');
     expect(last().text).toMatch(/Прибрані позиції[^]*Склопакет: Сонцезахисний/);

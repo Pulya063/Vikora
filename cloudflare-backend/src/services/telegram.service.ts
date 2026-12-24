@@ -1,5 +1,5 @@
 import { Bot, Context, InlineKeyboard } from 'grammy';
-import { CALC_START, handleCalculator, LEAD_START } from '../bot/calculator';
+import { CALC_START, configurationLines, handleCalculator, LEAD_START } from '../bot/calculator';
 import { BUTTONS, handleLead, mainKeyboard } from '../bot/lead';
 import { SITE_POSITIONS } from '../../../shared/pricing';
 import { contactKeySchema, contactSessionSchema, contactValueSchemas, parsePriceValue, positionKey, positionLabelSchema, priceAddSessionSchema, priceRemoveSessionSchema, priceSessionSchema } from '../bot/validation';
@@ -7,9 +7,10 @@ import {
   addPrice, advanceSession, allPrices, changeContact, changePrice, COEFFICIENT_CATEGORIES, contactRows, EDITABLE_PRICE_CATEGORIES, getSession, inactivePrices,
   isAdmin, priceById, recentPriceChanges, removePrice, resetLeadDeliveries, saveSession, systemStatus,
 } from '../db/repositories/admin.repository';
-import type { PriceRow } from '../db/schema';
+import type { LeadRow, PriceRow } from '../db/schema';
 import { recentLeads, updateLeadStatus } from '../db/repositories/leads.repository';
 import type { Env } from '../types/env';
+import type { Configuration } from '../validation';
 
 const leadStatuses = ['NEW', 'CONTACTED', 'QUALIFIED', 'CLOSED', 'SPAM'] as const;
 
@@ -101,9 +102,9 @@ export function createAdminBot(env: Env): Bot {
   bot.catch(({ error }) => { throw error; });
   bot.use(async (ctx, next) => {
     if (ctx.chat?.type !== 'private' || !ctx.from || ctx.chat.id !== ctx.from.id) return;
-    // The window calculator is public: it serves admins and regular users alike.
-    if (await handleCalculator(env, ctx)) return;
     const admin = await isAdmin(env.DB, ctx.from.id);
+    // The window calculator is for visitors only.
+    if (!admin && await handleCalculator(env, ctx)) return;
     // Lead requests via chat; plain text starts a lead only for visitors (admins keep their dashboard input).
     if (await handleLead(env, ctx, { allowFreeText: !admin })) return;
     // Admins get the closed dashboard below; everyone else only the public replies.
@@ -160,7 +161,9 @@ export function createAdminBot(env: Env): Bot {
 
   bot.command('start', async (ctx) => {
     await saveSession(env.DB, ctx.from!.id, 'menu', {});
-    await ctx.reply('VIKORA admin dashboard', { reply_markup: dashboard() });
+    // Drops the visitor keyboard («Калькулятор») left from before the user became an admin.
+    await ctx.reply('Панель адміністратора VIKORA', { reply_markup: { remove_keyboard: true } });
+    await ctx.reply('Оберіть розділ:', { reply_markup: dashboard() });
   });
   bot.command('prices', async (ctx) => { await saveSession(env.DB, ctx.from!.id, 'menu', {}); await showPrices(ctx); });
   bot.command('contacts', async (ctx) => { await saveSession(env.DB, ctx.from!.id, 'menu', {}); await showContacts(ctx); });
@@ -228,12 +231,12 @@ export function createAdminBot(env: Env): Bot {
 
   bot.callbackQuery(/^lead:([0-9a-f-]{36})$/, async (ctx) => {
     const leadId = ctx.match[1];
-    const lead = await env.DB.prepare('SELECT id FROM leads WHERE id=?').bind(leadId).first();
+    const lead = await env.DB.prepare('SELECT * FROM leads WHERE id=?').bind(leadId).first<LeadRow>();
     if (!lead) { await ctx.answerCallbackQuery('Заявку не знайдено'); return; }
     const keyboard = new InlineKeyboard();
     leadStatuses.forEach((status) => keyboard.text(status, `leadstatus:${status}:${leadId}`).row());
     keyboard.text('Повторити CRM sync', `retry:${leadId}`);
-    await ctx.reply('Оберіть статус або повтор доставки:', { reply_markup: keyboard });
+    await ctx.reply(`${leadText(lead)}\n\nОберіть статус або повтор доставки:`, { reply_markup: keyboard });
     await ctx.answerCallbackQuery();
   });
 
@@ -348,17 +351,37 @@ export function createAdminBot(env: Env): Bot {
       await ctx.reply(`Підтвердити «${parsed.data ?? 'порожньо'}»?`, { reply_markup: new InlineKeyboard().text('Підтвердити', `confirm:contact:${session.nonce}`).text('Скасувати', 'menu:contacts') });
       return;
     }
-    await ctx.reply('Скористайтеся /start.');
+    await ctx.reply('Скористайтеся /start.', { reply_markup: { remove_keyboard: true } });
   });
 
   bot.on('callback_query:data', (ctx) => ctx.answerCallbackQuery('Ця дія недоступна або застаріла.'));
   return bot;
 }
 
-export async function notifyManager(env: Env, lead: { public_id: string; name: string; phone: string; city: string; preferred_contact: string; contact_handle?: string; comment: string; estimated_product_price_uah: number | null }): Promise<string> {
+type LeadMessage = Pick<LeadRow, 'public_id' | 'name' | 'phone' | 'city' | 'preferred_contact' | 'contact_handle' | 'comment'
+  | 'configuration_json' | 'estimated_product_price_uah' | 'needs_delivery' | 'needs_installation'>;
+
+/** Lead as the manager sees it: contacts, the calculated window with its size, services and the comment. */
+export function leadText(lead: LeadMessage): string {
+  let window: string[] = [];
+  if (lead.configuration_json) {
+    // Never lose a notification because of an old or unexpected configuration.
+    try { window = configurationLines(JSON.parse(lead.configuration_json) as Configuration); } catch { window = ['Параметри вікна не вдалося прочитати']; }
+  }
+  const price = lead.estimated_product_price_uah;
+  const services = [lead.needs_delivery && 'доставка', lead.needs_installation && 'монтаж'].filter(Boolean);
+  return [
+    [`Заявка ${lead.public_id}`, lead.name, lead.phone, lead.city, `Зв’язок: ${lead.preferred_contact}${lead.contact_handle ? ` (${lead.contact_handle})` : ''}`],
+    window.length || price !== null ? ['📐 Розрахунок', ...window, price === null ? '' : `Орієнтовна вартість: ≈ ${price} грн`] : ['Без розрахунку'],
+    services.length ? [`Потрібні послуги: ${services.join(', ')}`] : [],
+    lead.comment ? [`Коментар: ${lead.comment}`] : [],
+  ].map((block) => block.filter(Boolean).join('\n')).filter(Boolean).join('\n\n').slice(0, 3900);
+}
+
+export async function notifyManager(env: Env, lead: LeadMessage): Promise<string> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_MANAGER_CHAT_ID) throw new Error('telegram_not_configured');
   const bot = new Bot(env.TELEGRAM_BOT_TOKEN, { client: { timeoutSeconds: 15, fetch: (input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init) } });
-  const text = [`НОВА ЗАЯВКА — ${lead.public_id}`, lead.name, lead.phone, lead.city, `Зв’язок: ${lead.preferred_contact}${lead.contact_handle ? ` (${lead.contact_handle})` : ''}`, lead.estimated_product_price_uah === null ? '' : `Орієнтовно: ${lead.estimated_product_price_uah} грн`, lead.comment].filter(Boolean).join('\n').slice(0, 4000);
+  const text = `🆕 НОВА ЗАЯВКА\n${leadText(lead)}`;
   const message = await bot.api.sendMessage(env.TELEGRAM_MANAGER_CHAT_ID, text);
   return String(message.message_id);
 }

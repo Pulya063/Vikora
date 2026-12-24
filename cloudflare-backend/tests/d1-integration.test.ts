@@ -145,7 +145,8 @@ describe('D1 public API', () => {
     const replay = await call(update);
     expect(replay.status).toBe(200);
     expect(await replay.json()).toMatchObject({ duplicate: true });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // /start answers twice (keyboard removal, then the menu); the replay adds nothing.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(await db.prepare('SELECT status,attempts FROM telegram_updates WHERE update_id=?').bind(update.update_id).first()).toMatchObject({ status: 'processed' });
 
     // Sender is not the private chat owner: ignored without a reply (200 so Telegram does not retry).
@@ -153,14 +154,14 @@ describe('D1 public API', () => {
     const ignored = await call(foreignChat);
     expect(ignored.status).toBe(200);
     expect(await ignored.json()).toMatchObject({ ignored: true });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
     // Non-admins get public replies only; admin commands are refused.
     const visitorId = 555000111;
     const visitor = { update_id: 993, message: { ...update.message, chat: { id: visitorId, type: 'private' }, from: { id: visitorId, is_bot: false, first_name: 'Visitor' }, text: '/prices', entities: [{ type: 'bot_command', offset: 0, length: 7 }] } };
     expect((await call(visitor)).status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const sent = JSON.parse(String((fetchMock.mock.calls[1]![1] as RequestInit).body)) as { chat_id: number; text: string };
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const sent = JSON.parse(String((fetchMock.mock.calls[2]![1] as RequestInit).body)) as { chat_id: number; text: string };
     expect(sent.chat_id).toBe(visitorId);
     expect(sent.text).toContain('лише адміністраторам');
     fetchMock.mockRestore();
