@@ -5,7 +5,7 @@ import DoorOptions from './DoorOptions';
 import {doorProducts} from '@/lib/doorProducts';
 
 export default function DoorDetail({door}:{door:typeof doorProducts[number]}) {
-  return <main id="main" className="product-page">
+  return <main id="main" className="product-page panels">
     <section className="product-hero container">
       <div className="product-hero-copy"><Link prefetch={false} className="back-link" href="/assortment#doors"><ArrowLeft size={15}/> Усі двері</Link><span className="eyebrow">ВХІДНІ РІШЕННЯ</span><h1>{door.name}</h1><p className="product-lead">{door.description}</p><Link prefetch={false} className="button" href={`/contacts?interest=${encodeURIComponent(door.name)}#quote`}>Отримати розрахунок дверей <ArrowUpRight size={17}/></Link><p className="caption">Комплектацію та вартість погоджуємо індивідуально.</p></div>
       <div className="product-system-photo product-hero-photo"><img src={door.heroImage||door.image} alt={door.heroImageNote||`${door.name} — приклад оформлення`} width={1448} height={1086}/></div>

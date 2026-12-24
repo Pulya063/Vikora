@@ -63,12 +63,19 @@
 @media(min-width:768px) and (max-width:1100px){.static-hero .hero-copy{margin-left:32px;width:58%;padding:28px}.catalogue-grid{gap:16px}.product-preview__body{padding:20px}.product-preview__image{height:300px}.product-preview__actions{grid-template-columns:1fr}}
 @media(max-width:767px){
  .header{border-radius:30px;padding:12px 16px;left:14px;right:14px}
- .static-hero .hero-stage{display:block;min-height:0;height:auto;padding:100svh 0 0;overflow:hidden;background:#e9e5db}
- .static-hero .hero-image{height:100%;object-position:62% top}
- .static-hero .hero-copy{margin:0 14px 24px;width:calc(100% - 28px);max-width:none;padding:26px 22px;border-radius:28px;background:linear-gradient(135deg,#faf9f5d6,#faf9f5a6);pointer-events:auto}
+ /* The stage is sized from the screen width and its content only: viewport-height units change while the browser bar
+    hides on scroll (the photo visibly zoomed). The photo fills the whole stage behind the glass card, and
+    phones get a portrait crop resampled for high-density screens (hero-home-mobile.webp). */
+ .static-hero .hero-stage{display:flex;align-items:flex-end;min-height:0;height:auto;padding:clamp(230px,64vw,330px) 14px 18px;overflow:hidden}
+ .static-hero .hero-image{inset:0;height:100%;object-position:62% center}
+ .static-hero .hero-copy{display:flex;flex-direction:column;margin:0;width:100%;max-width:560px;padding:24px 20px;border-radius:28px;background:linear-gradient(135deg,#faf9f5d9,#faf9f5a8);pointer-events:auto}
  .static-hero h1{font-size:clamp(30px,8.3vw,42px)}
  .static-hero .hero-description{font-size:13px}
- .static-hero .service-note{font-size:10px}
+ .static-hero .hero-description{margin-top:14px}
+ .static-hero .actions{display:flex;margin-top:20px}
+ .static-hero .actions .button{padding-inline:12px;white-space:nowrap}
+ /* Repeated in the calculator and quote sections; here it pushed the buttons below the fold. */
+ .static-hero .service-note{display:none}
  .static-hero .benefits{gap:12px;margin-top:22px}
  .static-hero .benefits>span{max-width:none;flex-basis:40%;font-size:10px}
  .static-hero .benefits>span:last-child{display:flex}
@@ -310,10 +317,10 @@ footer a:hover{color:#fff;opacity:.78}
 .door-catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:40px}
 .door-catalog-grid--single{grid-template-columns:minmax(0,1fr)}
 @media(min-width:768px){
- .door-catalog-grid--single .door-catalog-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:48px;align-items:start;padding:24px}
- .door-catalog-grid--single .door-catalog-card>a{display:contents}
+ .door-catalog-grid--single .door-catalog-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:1fr auto 1fr;column-gap:48px;align-items:start;padding:24px}
+ .door-catalog-grid--single .door-catalog-card>a:not(.text-link){display:contents}
  .door-catalog-grid--single .door-catalog-card img{grid-column:1;grid-row:1/4;width:100%;height:clamp(340px,36vw,500px);object-fit:cover;object-position:center 40%}
- .door-catalog-grid--single .door-catalog-card h3{grid-column:2;margin:12px 0 14px;font-size:clamp(26px,2.4vw,34px)}
+ .door-catalog-grid--single .door-catalog-card h3{grid-column:2;align-self:end;margin:12px 0 14px;font-size:clamp(26px,2.4vw,34px)}
  .door-catalog-grid--single .door-catalog-card>p{grid-column:2;max-width:520px}
  .door-catalog-grid--single .door-catalog-card>.text-link{grid-column:2;align-self:start}
 }
@@ -456,7 +463,6 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
  .page-hero{padding:104px 0 48px}
  .page-hero__copy .breadcrumbs{margin-bottom:24px}
  .page-hero__copy>p{font-size:15px}
- .page-hero__actions .button{width:100%}
 }
 
 /* Contacts page: spacing between blocks and clear card interactions. */
@@ -478,3 +484,241 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
 @media(prefers-reduced-motion:reduce){.contact-details .contact-grid>a,.contact-details .contact-grid>a:hover,.contact-details .contact-grid>a:hover::after{transform:none}}/* Telegram Mini App (/tg/calculator): no site chrome inside the Telegram webview. */
 .tg-app .header,.tg-app footer,.tg-app .contact-rail,.tg-app .skip{display:none}
 .tg-main{padding-top:20px}.tg-intro{margin-bottom:20px}.tg-intro h1{font-size:clamp(26px,7vw,40px);margin:8px 0}
+
+/* === Every page section is a separate panel ===
+   One heading pattern, one card style and one spacing scale. Panels alternate light / sage, with three dark accents. */
+.panels{--panel:#fbfaf6;--sage:#dde2d0;--card:#f0efe7;--muted:#5a5d54;--radius-panel:40px;--radius-card:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:14px;background:#efece3}
+.panels>:where(section,div,article){overflow:clip;border:0;border-radius:var(--radius-panel);background:var(--panel)}
+.panels>.section{padding:88px 0}
+.panels .container{width:calc(100% - 112px)}
+.panels>.products-section,.panels>.doors-section,.panels>.mesh-section,.panels>.quote-section{--card:#fff;background:var(--sage)}
+.panels>.trust-stats{background:var(--olive)}
+.panels .stat{justify-content:flex-start}
+.panels>.calculator-teaser{background:var(--dark-surface)}
+.panels>.process-section{background:#3c402c}
+
+/* Heading: label chip, title on the left, text and link on the right */
+.panels .eyebrow{font-size:10px;letter-spacing:.14em}
+.panels .section-heading .eyebrow,.panels .split>div>.eyebrow{width:fit-content;padding:8px 14px;border:1px solid #55583a3d;border-radius:999px;margin-bottom:24px;line-height:1.3}
+.panels h2,.panels .quote-section h2{font-size:clamp(32px,3.5vw,52px);line-height:1.08;text-wrap:balance}
+.panels .section-heading{align-items:flex-end;margin-bottom:44px}
+.panels .section-heading p{margin-top:18px;font-size:15px;line-height:1.7}
+.panels .section-heading>.text-link{min-height:46px;margin:0;padding:0 20px;border:1px solid #55583a59;border-radius:999px;color:var(--olive);white-space:nowrap}
+.panels .section-heading>.text-link:hover{background:var(--olive);border-color:var(--olive);color:#fff;text-decoration:none}
+.panels .source-note{margin-top:28px}
+
+/* Categories: photo mosaic */
+.panels .category-grid{grid-template-columns:2fr 1fr 1fr;grid-template-rows:repeat(2,270px);gap:14px}
+.panels .category-card{position:relative;overflow:hidden;border-radius:var(--radius-card);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:26px}
+.panels .category-card:nth-child(1),.panels .category-card:nth-child(2){grid-row:span 2}
+.panels .category-card .photo{position:absolute;inset:0;height:auto;border-radius:0}
+.panels .category-card .photo::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,#14170fd9,#14170f66 38%,transparent 68%)}
+.panels .category-card>:not(.photo){position:relative}
+.panels .category-card .round-arrow{z-index:1;top:16px;right:16px;bottom:auto;color:var(--olive)}
+.panels .category-card .card-number{display:none}
+.panels .category-card h3{max-width:none;font-size:20px}
+.panels .category-card:first-child h3{font-size:30px}
+.panels .category-card p{margin-top:6px;font-size:13px;color:#ffffffd9}
+
+/* One card style for products, technologies, doors, accessories, questions and the form */
+.panels .product-preview,.panels .tech-card,.panels .door-catalog-card,.panels .accessory-tile,.panels .mesh-preview,.panels .quote-form{border:0;border-radius:var(--radius-card);background:var(--card);box-shadow:none}
+.panels .product-preview:hover,.panels .accessory-tile:hover{transform:translateY(-4px);box-shadow:0 16px 36px #2a321d1a}
+.panels .catalogue-grid,.panels .tech-grid,.panels .accessory-showcase-grid{gap:14px}
+.panels .product-preview__image{height:320px;background:#f3f2ec}
+.panels .product-preview__note{font-size:12px}
+.panels .faq-list details{background:var(--card)}
+.panels .accessory-tile-photo{height:250px;background:#e7e8df}
+.panels .tech-card{display:grid;grid-template-columns:56px minmax(0,1fr);align-content:start;padding:32px}
+.panels .tech-card>*{grid-column:2}
+.panels .tech-card .tech-num{grid-column:1;grid-row:1;margin:0;font-size:13px;font-weight:600;line-height:32px;color:var(--olive)}
+.panels .tech-card h3{font-size:23px}
+.panels .tech-card .text-link{margin-top:22px;justify-self:start}
+.panels .door-catalog-card{padding:14px}
+.panels .door-catalog-card .text-link{color:var(--olive)}
+
+/* Calculator teaser */
+.panels>.calculator-teaser .split>div>.eyebrow{color:#e4e7d6;border-color:#ffffff40}
+.panels .calculator-teaser p{color:#ffffffc4}
+.panels .teaser-drawing{display:block;width:min(100%,340px);margin-top:44px;color:#aeb48f}
+
+/* Mesh */
+.panels .mesh-preview{padding:24px}
+.panels .mesh-frame{margin:20px auto;border-radius:18px;box-shadow:none;background:#f0f0e9}
+.panels .segmented-control{background:#cbd2ba;border-color:transparent}
+.panels .mesh-benefits{gap:14px;margin-top:44px}
+.panels .mesh-benefits article{border:0;padding:26px;border-radius:var(--radius-card);background:#ffffff80}
+
+/* Process: one continuous line of steps */
+.panels .process-section h2,.panels .process-section h3{color:#fff}
+.panels .process-section p{color:#ffffffc4}
+.panels .process-section .eyebrow{color:#e4e7d6;border-color:#ffffff40}
+.panels .process-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+.panels .process-grid article{position:relative;border:0;padding:0 16px 0 0}
+.panels .process-grid article::before{content:'';position:absolute;left:0;right:0;top:20px;height:1px;background:#ffffff38}
+.panels .process-grid article:last-child::before{display:none}
+.panels .process-grid article>span{position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#e4e7d6;color:#3c402c;font-size:13px;font-weight:700;letter-spacing:0;opacity:1}
+.panels .process-grid h3{font-size:16px;margin-top:22px}
+.panels .process-grid p{font-size:12.5px;margin-top:8px}
+
+/* Questions and quote form */
+.panels .faq-section .split{grid-template-columns:.8fr 1.2fr;align-items:start;gap:64px}
+.panels .faq-section .split>div:first-child{position:sticky;top:130px}
+.panels .faq-section .split .text-link{margin-top:28px;color:var(--olive)}
+.panels .faq-list details,.panels .faq-list details:first-child{border:0;border-radius:18px;padding:22px 24px;margin-bottom:8px}
+.panels .quote-section .split{align-items:start}
+
+@media(max-width:1100px){
+ .panels .container{width:calc(100% - 64px)}
+ .panels>.section{padding:68px 0}
+ .panels .category-grid{grid-template-columns:1fr 1fr;grid-template-rows:340px 220px}
+ .panels .category-card:nth-child(1),.panels .category-card:nth-child(2){grid-row:auto}
+ .panels .process-grid{grid-template-columns:1fr;gap:0}
+ .panels .process-grid article{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:20px;padding:0 0 28px}
+ .panels .process-grid article:last-child{padding-bottom:0}
+ .panels .process-grid article::before{left:20px;right:auto;top:0;bottom:0;width:1px;height:auto}
+ .panels .process-grid article>span{grid-row:1/3}
+ .panels .process-grid h3{margin-top:8px;font-size:18px}
+ .panels .process-grid p{margin-top:4px;font-size:14px}
+}
+@media(max-width:767px){
+ .panels{--radius-panel:28px;--radius-card:20px;gap:8px;padding:8px}
+ .panels .container{width:calc(100% - 32px)}
+ .panels>.section{padding:48px 0 32px}
+ .panels .section-heading{margin-bottom:26px}
+ .panels .section-heading p{font-size:14px;margin-top:14px}
+ .panels .section-heading>.text-link{margin-top:20px}
+ .panels .section-heading .eyebrow,.panels .split>div>.eyebrow{font-size:9px;margin-bottom:18px}
+ .panels .category-grid{grid-template-rows:240px 200px 180px;gap:8px}
+ .panels .category-card{padding:18px}
+ .panels .category-card:first-child,.panels .category-card:last-child{grid-column:1/-1}
+ .panels .category-card h3,.panels .category-card:last-child h3{font-size:18px}
+ .panels .category-card:first-child h3{font-size:24px}
+ .panels .category-card p{font-size:12px}
+ .panels .catalogue-grid,.panels .tech-grid,.panels .accessory-showcase-grid,.panels .mesh-benefits{gap:8px}
+ .panels .product-preview__image{height:280px}
+ .panels .product-preview__body{padding:22px}
+ .panels .tech-card{grid-template-columns:36px minmax(0,1fr);padding:24px 20px}
+ .panels .tech-card h3{font-size:20px;line-height:1.3}
+ .panels .tech-card .tech-num{line-height:26px}
+ .panels .accessory-showcase-grid{grid-template-columns:1fr 1fr}
+ .panels .accessory-tile-photo{height:170px}
+ .panels .accessory-tile-copy{padding:18px 14px 20px}
+ .panels .accessory-tile-copy h3{font-size:18px}
+ .panels .accessory-tile-copy p{font-size:12px;line-height:1.6}
+ .panels .door-catalog-card{padding:10px 10px 24px}
+ .panels .door-catalog-card>:not(a:first-child),.panels .door-catalog-card h3{margin-inline:10px}
+ .panels .teaser-drawing{width:240px;margin:28px 0 0 -14px}
+ .panels .door-catalog-card img{object-fit:cover}
+ .panels .calculator-teaser .split{gap:8px}
+ .panels .mesh-preview{padding:16px}
+ .panels .mesh-benefits{margin-top:28px}
+ .panels .mesh-benefits article{padding:20px}
+ .panels .faq-section .split{grid-template-columns:minmax(0,1fr);gap:28px}
+ .panels .faq-section .split>div:first-child{position:static}
+ .panels .faq-list details,.panels .faq-list details:first-child{padding:18px}
+ .panels>.quote-section .container{width:calc(100% - 16px)}
+ .panels>.quote-section .split>div:first-child{padding-inline:8px}
+ .panels>.quote-section{padding-bottom:8px}
+}
+
+/* Panels of the inner pages. An element that is both a panel and a container keeps the 1320px column through its padding. */
+.panels>.container{width:100%;max-width:none;padding-inline:max(56px,calc((100% - 1320px)/2))}
+.panels>.page-hero,.panels>.page-intro,.panels>.product-hero,.panels>.full-specs,.panels>.catalog-guide,.panels>.door-options,.panels>.about-proof,.panels>.products-section+.doors-section+.accessory-showcase{--card:#fff;background:var(--sage)}
+.panels>.products-section+.doors-section{--card:#f0efe7;background:var(--panel)}
+/* A sage panel right before the guide: swap the next two so neighbours never match. */
+.panels>:is(.mesh-section,.door-options)+.catalog-guide{--card:#f0efe7;background:var(--panel)}
+.panels>:is(.mesh-section,.door-options)+.catalog-guide+.catalog-selection{--card:#fff;background:var(--sage)}
+.panels>.product-facts{background:var(--olive)}
+.panels>.lamination-section{background:#3c402c}
+.panels>.catalog-cta{background:var(--dark-surface)}
+
+/* Page headers */
+.panels>.page-hero{padding:136px 0 64px}
+.panels>.page-intro{padding-block:150px 64px}
+.panels>.product-hero{min-height:0;padding-block:136px 64px}
+.panels :is(.page-hero__copy,.page-intro,.product-hero-copy,.lamination-layout>div)>.eyebrow{width:fit-content;padding:8px 14px;border:1px solid #55583a3d;border-radius:999px;margin-bottom:24px;line-height:1.3}
+.panels .page-hero__media,.panels .product-system-photo{border:0;border-radius:var(--radius-card);box-shadow:none}
+.panels .page-hero__media--contain{background:#f3f2ec}
+.panels .breadcrumbs{margin-bottom:34px}
+.panels .back-link{margin-bottom:34px}
+
+/* Category links of the assortment page */
+.panels>nav{border:0;padding-block:6px}
+
+/* Cards */
+.panels :is(.catalog-use-grid article,.door-model-card,.handle-type-card,.construction-grid article,.accessory-variant-grid article,.handle-configurator,.sill-configurator,.ebb-configurator,.calculation-summary){border:0;border-radius:var(--radius-card);background:var(--card);box-shadow:none}
+.panels :is(.accessory-grid,.detail-groups,.catalog-use-grid,.door-model-grid,.handle-type-grid,.construction-grid,.accessory-variant-grid,.accessory-detail-points){gap:14px}
+.panels .accessory-grid article,.panels .detail-groups article{display:flex;flex-direction:column;min-height:0;padding:26px;border:0;border-radius:var(--radius-card);background:var(--card)}
+.panels .accessory-grid article>.text-link{margin-top:auto;color:var(--olive)}
+.panels .accessory-grid p{min-height:0;margin-bottom:22px}
+.panels .accessory-catalog-photo{background:#e7e8df;border-radius:16px}
+.panels .detail-groups dl>div:last-child{border-bottom:0}
+.panels .accessory-detail-points{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.panels .accessory-detail-points p{border:0;border-radius:18px;padding:20px 22px;background:var(--card)}
+.panels .profile-image{border:0;border-radius:var(--radius-card);background:#f0efe7}
+
+/* About */
+.panels .about-proof-grid{gap:14px}
+.panels .about-proof-grid article,.panels .about-proof-grid article:last-child{border:0;border-radius:var(--radius-card);padding:32px;background:var(--card)}
+.panels .about-proof-grid .about-proof-years{background:var(--olive)}
+.panels .about-proof-grid article:not(.about-proof-years) .eyebrow{color:var(--olive)}
+.panels .about-proof-grid h3{color:var(--ink)}
+.panels .about-proof-grid p{color:var(--muted)}
+
+/* Dark panels of product pages */
+.panels .lamination-layout>div>.eyebrow,.panels>.catalog-cta .split>div>.eyebrow{color:#e4e7d6;border-color:#ffffff40}
+.panels .finish-grid article{border-radius:18px;background:#ffffff14}
+.panels .finish-grid article>span{border-radius:12px}
+.panels .catalog-cta h2,.panels .catalog-cta .text-link{color:#fff}
+.panels .catalog-cta p{color:#ffffffc4}
+
+/* Contacts: the cards themselves are the panels */
+.panels>.contact-details{padding:0;border-radius:0;background:none;overflow:visible}
+.panels .contact-details .container{width:100%;max-width:none}
+.panels .contact-details .contact-grid{gap:14px}
+.panels .contact-details .contact-grid>a{border-color:transparent;border-radius:28px;background-color:var(--panel)}
+.panels .contact-details__note{margin:14px 0 6px;padding-inline:24px}
+
+/* Calculator, text pages */
+.panels>.calculator-layout{padding-block:72px}
+.panels .calculator-layout .calculation-summary{top:120px}
+.panels .prose>*{max-width:760px}
+.panels .prose h2{font-size:26px;line-height:1.2}
+.panels .prose>h2:first-child{margin-top:0}
+.panels>.social-list{padding-block:40px}
+.panels .social-list>div:first-child{border-top:0}
+.panels .social-list h2{font-size:30px}
+.panels>.social-list+.section>.button{margin-top:22px}
+
+@media(max-width:1100px){
+ .panels>.container{padding-inline:32px}
+ .panels>.page-hero,.panels>.product-hero{padding-block:124px 48px}
+}
+@media(max-width:767px){
+ .panels>.container{padding-inline:16px}
+ .panels>.page-hero,.panels>.product-hero{padding-block:100px 24px}
+ .panels>.page-intro{padding-block:104px 32px}
+ .panels :is(.page-hero__copy,.page-intro,.product-hero-copy)>.eyebrow{font-size:9px;margin-bottom:18px}
+ .panels .breadcrumbs,.panels .back-link{margin-bottom:22px}
+ .panels :is(.accessory-grid,.detail-groups,.catalog-use-grid,.door-model-grid,.handle-type-grid,.construction-grid,.accessory-variant-grid,.accessory-detail-points,.about-proof-grid,.contact-details .contact-grid){gap:8px}
+ .panels .accessory-grid article,.panels .detail-groups article{padding:20px}
+ .panels .about-proof-grid article,.panels .about-proof-grid article:last-child{min-height:0;padding:24px 20px}
+ .panels .contact-details .contact-grid>a{border-radius:22px}
+ .panels>.calculator-layout{padding-block:36px 16px}
+ .panels :is(.handle-configurator,.sill-configurator,.ebb-configurator){padding:20px 14px}
+}
+
+/* Stats band: a compact centred strip, narrower than the content panels */
+.panels>.trust-stats{justify-self:center;width:min(100%,1080px)}
+/* The cutaway always fits its frame: without a definite row the image grew to its own height and was cropped */
+.panels .profile-image{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.panels .profile-image img{width:100%;height:100%;min-height:0;object-fit:contain}
+.panels .profile-cta{margin-top:30px}
+.panels .product-hero-actions{flex-wrap:wrap;gap:12px 14px}
+.panels .product-hero-actions .text-link{padding:12px 8px}
+@media(max-width:767px){
+ .panels>.trust-stats{width:min(100% - 32px,520px)}
+ .panels>.trust-stats .stat{padding:18px 10px}
+ .panels .profile-cutaway .split{align-items:stretch}
+ .panels .product-hero-actions{align-items:flex-start}
+}

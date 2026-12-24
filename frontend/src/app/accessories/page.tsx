@@ -13,7 +13,7 @@ export const metadata:Metadata={
  description:'Москітні сітки, підвіконня, відливи, ручки, дитячі замки, фурнітура та склопакети у Вінниці й області.'
 };
 
-export default function Page(){return <main id="main">
+export default function Page(){return <main id="main" className="panels">
  <PageIntro label="Комплектуючі" title="Комфорт складається з деталей." description="Підберемо доповнення до нового або встановленого вікна. Перед замовленням перевіряємо розміри, тип конструкції та сумісність."
   media={{src:'/images/accessories/handle.webp',alt:'Ручка та профіль металопластикового вікна',fit:'contain'}}
   actions={<Link prefetch={false} className="button" href="/contacts?interest=Комплектуючі#quote">Отримати консультацію <ArrowUpRight size={18}/></Link>}

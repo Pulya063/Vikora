@@ -29,6 +29,7 @@ export default function Hero() {
     <section className="hero static-hero">
       <div className="hero-stage">
         <picture>
+          <source media="(max-width:520px)" srcSet="/images/hero-home-mobile.webp" />
           <img 
             className="hero-image" 
             src="/images/hero-home-premium.webp" 

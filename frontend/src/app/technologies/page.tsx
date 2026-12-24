@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <main id="main">
+    <main id="main" className="panels">
       <PageIntro
         label="Технології"
         title="Більше комфорту, ніж здається."

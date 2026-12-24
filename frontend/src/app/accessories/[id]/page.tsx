@@ -22,7 +22,7 @@ export default async function Page({params}:{params:Promise<{id:string}>}){
   const visual=accessoryVisuals[id];const guide=accessoryGuides[id];
   const cta=<Link prefetch={false} className="button" href={`/contacts?interest=${encodeURIComponent(item.name)}#quote`}>{guide.cta} <ArrowUpRight size={17}/></Link>;
   const credit=visual&&<p className="source-note">{visual.credit==='VIKORA'?'Предметна візуалізація VIKORA; точний склад підбираємо під профіль і ваші потреби.':visual.credit?<>Фото: <a href={visual.source || item.source} target="_blank" rel="noreferrer">{visual.credit} ↗</a>. Вигляд конкретної комплектації може відрізнятися.</>:'Вигляд конкретної комплектації може відрізнятися.'}</p>;
-  return <main id="main"><PageIntro label="Комплектуючі" title={item.name} description={item.lead} breadcrumbs={[{label:'Головна',href:'/'},{label:'Комплектуючі',href:'/accessories'},{label:item.name}]}
+  return <main id="main" className="panels"><PageIntro label="Комплектуючі" title={item.name} description={item.lead} breadcrumbs={[{label:'Головна',href:'/'},{label:'Комплектуючі',href:'/accessories'},{label:item.name}]}
     media={visual?{src:visual.image,alt:visual.caption,fit:'contain'}:undefined} actions={cta} note={credit}/>
     <section className="section accessory-detail"><div className="container">
 
