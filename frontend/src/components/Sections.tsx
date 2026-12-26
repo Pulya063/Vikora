@@ -42,7 +42,7 @@ export function Doors(){
 }
 export function TrustStats(){
   const maxDepth=Math.max(...products.map(p=>Number(p.profileDepth)||0));
-  const stats:[string,string][]=[['20','профільні системи LUVIN'],[`до ${maxDepth}`,'мм монтажна глибина'],['до 52','мм товщина склопакета'],['Гайсин','замір і монтаж по району']];
+  const stats:[string,string][]=[['3','профільні системи LUVIN'],[`до ${maxDepth}`,'мм монтажна глибина'],['до 52','мм товщина склопакета'],['Гайсинський','район: замір і монтаж']];
   return <section className="trust-stats" aria-label="Коротко про VIKORA"><div className="container stat-row">{stats.map(([v,l])=><div className="stat" key={l}><strong>{v}</strong><span>{l}</span></div>)}</div></section>;
 }
 export function Accessories(){return <AccessoryShowcase/>;}
