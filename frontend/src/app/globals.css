@@ -721,11 +721,13 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
  .panels>.trust-stats .stat-row{width:100%;padding:0 10px;grid-auto-rows:1fr}
  .panels>.trust-stats .stat{gap:8px;padding:20px 8px}
  .panels>.trust-stats .stat span{max-width:15ch}
- .panels>.trust-stats .stat strong{font-size:clamp(20px,6.4vw,28px);white-space:nowrap;overflow-wrap:normal}
+ .panels>.trust-stats .stat strong{font-size:clamp(20px,6.4vw,28px);overflow-wrap:normal}
  .panels .profile-cutaway .split{align-items:stretch}
  .panels .product-hero-actions{align-items:flex-start}
 }
 
+/* A value may hold its own line break (district name) but never wraps by itself */
+.panels>.trust-stats .stat strong{white-space:pre}
 /* Facts band: spacing separates the numbers, no rules; also overrides the tablet border */
 .panels .fact-row article,.panels .fact-row article:first-child,.panels .fact-row article:nth-child(3){border:0}
 /* The net keeps inside its frame, centred; the mask fades the photo's shadow, which ended in a hard edge */
