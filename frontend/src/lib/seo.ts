@@ -15,7 +15,7 @@ export function pageMetadata({title, description, path}: {title: string; descrip
 
 const region = {'@type': 'AdministrativeArea', name: 'Вінницька область'};
 export const serviceArea = [
-  {'@type': 'City', name: 'Гайсин', containedInPlace: region},
+  ...['Гайсин', 'Ладижин', 'Бершадь', 'Тростянець', 'Теплик', 'Чечельник'].map(name => ({'@type': 'City', name, containedInPlace: region})),
   {'@type': 'AdministrativeArea', name: 'Гайсинський район', containedInPlace: region},
 ];
 export const businessId = `${siteUrl}/#business`;
