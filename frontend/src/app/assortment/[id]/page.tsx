@@ -25,7 +25,7 @@ const finishes=[
 export function generateStaticParams(){return [...products,...doorProducts].map(p=>({id:p.id}))}
 export async function generateMetadata({params}:{params:Promise<{id:string}>}):Promise<Metadata>{
  const{id}=await params;const path=`/assortment/${id}`;
- const door=doorProducts.find(item=>item.id===id);if(door)return pageMetadata({title:door.name,description:door.description,path});
+ const door=doorProducts.find(item=>item.id===id);if(door)return pageMetadata({title:`${door.name} у Гайсинському районі`,description:`${door.description} Підбір і замір у Гайсині та районі.`,path});
  const p=products.find(item=>item.id===id);if(!p)return {title:'Виріб не знайдено'};
  return pageMetadata({title:`Вікна ${p.name}`,description:`${p.description} Металопластикові вікна ${p.name}: профіль ${p.profileDepth} мм, ${p.chambers} камер, склопакет до ${p.glazingMax} мм. Підбір і замір у Гайсинському районі.`,path});
 }

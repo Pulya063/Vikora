@@ -21,7 +21,7 @@ export default function Footer() {
         <Link prefetch={false} href="/calculator">Калькулятор</Link>
       </nav>
       <div className="footer-service">
-        <p>Гайсинський район</p>
+        <p><Link prefetch={false} href="/vikna-haisyn">Вікна у Гайсині та районі</Link></p>
         <p>{business.supplier.wording}</p>
         <Link prefetch={false} href="/contacts#quote">Залишити заявку ↗</Link>
       </div>
