@@ -728,11 +728,12 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
  .panels .product-hero-actions{align-items:flex-start}
 }
 
-/* A value may hold its own line break (district name) but never wraps by itself */
-.panels>.trust-stats .stat strong{white-space:pre}
 /* Facts band: spacing separates the numbers, no rules; also overrides the tablet border */
 .panels .fact-row article,.panels .fact-row article:first-child,.panels .fact-row article:nth-child(3){border:0}
 /* The net keeps inside its frame, centred; the mask fades the photo's shadow, which ended in a hard edge */
 .panels .mesh-frame{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 .panels .mesh-frame img{min-height:0;-webkit-mask-image:linear-gradient(90deg,#000 69%,transparent 86%);mask-image:linear-gradient(90deg,#000 69%,transparent 86%)}
 .prose a{color:var(--olive);text-decoration:underline;text-underline-offset:3px}
+/* Stats strip: every value stays on one line, so the labels share a baseline */
+.panels>.trust-stats .stat strong{white-space:nowrap}
+.stat strong small{font-size:.5em;font-weight:600;letter-spacing:0;color:rgba(255,255,255,.82)}
