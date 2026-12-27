@@ -22,16 +22,16 @@ export const accessoryDetails: Record<string, {
         {name:'Сірий дуб',image:'/images/accessories/sills/luvin/kraft-siryj-dub-445x350.jpg',swatch:'repeating-linear-gradient(12deg,#a9a69e 0 4px,#7c7972 5px 8px)'},
         {name:'Темний дуб',image:'/images/accessories/sills/luvin/temnyj-dub-445x350.jpg',swatch:'repeating-linear-gradient(12deg,#5a4130 0 4px,#2e2119 5px 8px)'}
       ],source:'https://luvin.ua/uk/catalog/pidvikonnia-kraft/'},
-      {name:'Plastolit',image:'/images/accessories/sill-plastolit.jpg',description:'Елегантні підвіконня із заокругленим капіносом. Покриття та рекомендації з догляду уточнюємо для обраного декору.',specifications:['Глибина 100–600 мм, крок 50 мм','Довжина до 6 000 мм','Варіанти під дерево й мармур'],colors: [
+      {name:'Plastolit',image:'/images/accessories/sill-plastolit.webp',description:'Елегантні підвіконня із заокругленим капіносом. Покриття та рекомендації з догляду уточнюємо для обраного декору.',specifications:['Глибина 100–600 мм, крок 50 мм','Довжина до 6 000 мм','Варіанти під дерево й мармур'],colors: [
         {name:'Білий',image:'/images/accessories/plastolit/belyy-445x350.png',swatch:'linear-gradient(135deg,#fff,#e2e2dc)'},
-        {name:'Золотий дуб',image:'/images/accessories/plastolit/zolotoy-dub-445x350.png',swatch:'repeating-linear-gradient(12deg,#c78c43 0 4px,#8a5527 5px 8px)'},
-        {name:'Венге',image:'/images/accessories/plastolit/venge-445x350.png',swatch:'repeating-linear-gradient(12deg,#5c3827 0 4px,#241711 5px 8px)'},
-        {name:'Мармур',image:'/images/accessories/plastolit/mramor-445x350.png',swatch:'linear-gradient(145deg,#d8d0c8,#f3eee7 42%,#aaa39e 44%,#ece7e0 47%)'},
-        {name:'Бежевий мармур',image:'/images/accessories/plastolit/bezhevyy-mramor-445x350.png',swatch:'linear-gradient(145deg,#d8bf98,#f2dfbd 42%,#a98d65 44%,#ead3ac 47%)'},
+        {name:'Золотий дуб',image:'/images/accessories/plastolit/zolotoy-dub-445x350.webp',swatch:'repeating-linear-gradient(12deg,#c78c43 0 4px,#8a5527 5px 8px)'},
+        {name:'Венге',image:'/images/accessories/plastolit/venge-445x350.webp',swatch:'repeating-linear-gradient(12deg,#5c3827 0 4px,#241711 5px 8px)'},
+        {name:'Мармур',image:'/images/accessories/plastolit/mramor-445x350.webp',swatch:'linear-gradient(145deg,#d8d0c8,#f3eee7 42%,#aaa39e 44%,#ece7e0 47%)'},
+        {name:'Бежевий мармур',image:'/images/accessories/plastolit/bezhevyy-mramor-445x350.webp',swatch:'linear-gradient(145deg,#d8bf98,#f2dfbd 42%,#a98d65 44%,#ead3ac 47%)'},
         {name:'Мармур могул',image:'/images/accessories/plastolit/mogul-mramor-445x350.jpg',swatch:'linear-gradient(145deg,#d8d7cf,#f6f3ea 42%,#aaa9a2 44%,#eceae2 47%)'},
         {name:'Мармур аліканте',image:'/images/accessories/plastolit/alikante-mramor-445x350.jpg',swatch:'linear-gradient(145deg,#232725,#555955 42%,#b4b4aa 44%,#313532 47%)'},
         {name:'Мармур марцена',image:'/images/accessories/plastolit/marzena-mramor-445x350.jpg',swatch:'linear-gradient(145deg,#4e3d32,#9a7a62 42%,#d2ba9f 44%,#674f40 47%)'},
-        {name:'Рустикальний дуб',image:'/images/accessories/plastolit/rustikalnyy-dub-445x350.png',swatch:'repeating-linear-gradient(12deg,#8b5b31 0 4px,#4d2d18 5px 8px)'},
+        {name:'Рустикальний дуб',image:'/images/accessories/plastolit/rustikalnyy-dub-445x350.webp',swatch:'repeating-linear-gradient(12deg,#8b5b31 0 4px,#4d2d18 5px 8px)'},
         {name:'Білий дуб',image:'/images/accessories/plastolit/belyy-dub-445x350.jpg',swatch:'repeating-linear-gradient(12deg,#d4c8b5 0 4px,#9e907c 5px 8px)'}
       ],source:'https://luvin.ua/uk/catalog/pidvikonnia-plastolit/'},
       {name:'Crystalit',image:'/images/accessories/sills/crystalit-luvin.jpg',description:'Преміальне глянцеве підвіконня із двошаровим акриловим покриттям Elesgo. Варіант для інтер’єрів, де важливий блиск поверхні.',specifications:['Глибина 100–700 мм, крок 50 мм','Довжина до 6 000 мм','Товщина 20 мм, глянцеве покриття Elesgo'],colors:[

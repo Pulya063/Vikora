@@ -1,17 +1,18 @@
 import MeshConfigurator from '@/components/MeshConfigurator';
 import AccessoryShowcase from '@/components/AccessoryShowcase';
 import {accessoryVisuals} from '@/lib/accessoryVisuals';
-import type {Metadata} from 'next';
+import {pageMetadata} from '@/lib/seo';
 import Link from 'next/link';
 import {ArrowUpRight} from 'lucide-react';
 import PageIntro from '@/components/PageIntro';
 import {accessoryCatalog} from '@/lib/data';
 import {accessoryDetails} from '@/lib/accessoryDetails';
 
-export const metadata:Metadata={
+export const metadata=pageMetadata({
+ path:'/accessories',
  title:'Комплектуючі для вікон',
  description:'Москітні сітки, підвіконня, відливи, ручки, дитячі замки, фурнітура та склопакети у Гайсинському районі.'
-};
+});
 
 export default function Page(){return <main id="main" className="panels">
  <PageIntro label="Комплектуючі" title="Комфорт складається з деталей." description="Підберемо доповнення до нового або встановленого вікна. Перед замовленням перевіряємо розміри, тип конструкції та сумісність."

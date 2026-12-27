@@ -21,7 +21,7 @@
 - variable `CLOUDFLARE_DEPLOY_ENABLED=true` — без нього deploy-jobs пропускаються, CI все одно виконується;
 - Environment `live`: variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (обов'язково для робочої форми заявки); `API_URL` і `NEXT_PUBLIC_SITE_URL` необов'язкові (за замовчуванням `https://api.vikora.vn.ua` і `https://www.vikora.vn.ua`);
 - Environment `staging` (якщо використовується): `API_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`;
-- Production індексується пошуковиками за замовчуванням; `ALLOW_INDEXING=false` в Environment `live` вимикає індексацію (значення вшивається під час збірки).
+- Production індексується пошуковиками за замовчуванням (`ALLOW_INDEXING=true` у `frontend/.env.production`, діє і для Workers Builds); `ALLOW_INDEXING=false` в Environment `live` вимикає індексацію (значення вшивається під час збірки).
 
 Після ввімкнення GitHub CD вимкнути автоматичні deploy у Cloudflare Workers Builds (Workers → `vikora-api` / `vikora-web` → Settings → Builds), інакше кожен push деплоїться двічі і в обхід CI.
 

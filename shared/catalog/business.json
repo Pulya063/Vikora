@@ -3,7 +3,7 @@
   "subtitle": "ВІКНА ТА ДВЕРІ",
   "supplier": {"name": "LUVIN", "wording": "Працюємо з продукцією LUVIN"},
   "serviceArea": ["Гайсинський район"],
-  "isMock": true,
+  "isMock": false,
   "contacts": {
     "phone": "+380 67 424 33 25",
     "telegram": "tg://resolve?phone=%2B380674243325",

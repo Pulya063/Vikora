@@ -39,6 +39,9 @@
     "typescript": "^5.8.0",
     "wrangler": "^4.149.0"
   },
+  "overrides": {
+    "terser": "^5.51.3"
+  },
   "allowScripts": {
     "esbuild@0.28.2": true,
     "workerd@1.20261216.1": true

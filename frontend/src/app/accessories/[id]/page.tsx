@@ -6,6 +6,7 @@ import CatalogGuide from '@/components/CatalogGuide';
 import {accessoryGuides} from '@/lib/catalogGuides';
 import {accessoryVisuals} from '@/lib/accessoryVisuals';
 import type {Metadata} from 'next';
+import {pageMetadata} from '@/lib/seo';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {ArrowLeft, ArrowUpRight} from 'lucide-react';
@@ -15,7 +16,7 @@ import {accessoryDetails} from '@/lib/accessoryDetails';
 export function generateStaticParams(){return Object.keys(accessoryDetails).map(id=>({id}));}
 export async function generateMetadata({params}:{params:Promise<{id:string}>}):Promise<Metadata>{
   const {id}=await params;const item=accessoryDetails[id];
-  return item?{title:`${item.name} — комплектуючі`,description:item.lead}:{title:'Комплектуючі'};
+  return item?pageMetadata({title:`${item.name} — комплектуючі`,description:item.lead,path:`/accessories/${id}`}):{title:'Комплектуючі'};
 }
 export default async function Page({params}:{params:Promise<{id:string}>}){
   const {id}=await params;const item=accessoryDetails[id];if(!item)notFound();
