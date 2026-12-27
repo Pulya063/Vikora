@@ -735,3 +735,4 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
 /* The net keeps inside its frame, centred; the mask fades the photo's shadow, which ended in a hard edge */
 .panels .mesh-frame{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 .panels .mesh-frame img{min-height:0;-webkit-mask-image:linear-gradient(90deg,#000 69%,transparent 86%);mask-image:linear-gradient(90deg,#000 69%,transparent 86%)}
+.prose a{color:var(--olive);text-decoration:underline;text-underline-offset:3px}
