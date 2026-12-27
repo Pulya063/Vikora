@@ -5,5 +5,5 @@ onlyBuiltDependencies:
   - workerd
 allowBuilds:
   esbuild: true
-  sharp: set this to true or false
+  sharp: false
   workerd: true
