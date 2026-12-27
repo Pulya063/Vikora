@@ -10,7 +10,7 @@ export const accessoryVisuals: Record<string, {image: string; caption: string; c
   ebbs: {image:'/images/catalog/ebbs.webp',caption:'Зовнішній відлив для вікна',source:'https://luvin.ua/uk/catalog-category/dodatkovi-funktsii/',credit:'LUVIN'},
   'opening-limiters': {image:'/images/catalog/hidden-hardware-window.jpg',caption:'Прихована фурнітура з інтегрованим обмежувачем відкривання',credit:'LUVIN',source:'https://luvin.ua/uk/catalog/povnistiu-prykhovana-furnitura/'},
   'security-hardware': {image:'/images/accessories/hardware.webp',caption:'Вузол віконної фурнітури — ілюстрація категорії'},
-  glass: {image:'/images/accessories/insulated-glass-unit.png',caption:'Будова двокамерного енергоефективного склопакета',credit:'VIKORA'},
+  glass: {image:'/images/accessories/insulated-glass-unit.webp',caption:'Будова двокамерного енергоефективного склопакета',credit:'VIKORA'},
   'replacement-parts': {image:'/images/accessories/handle.webp',caption:'Віконна ручка — приклад змінної деталі'},
 
 };

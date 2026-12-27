@@ -8,6 +8,10 @@ import {ArrowLeft,ArrowUpRight,Check} from 'lucide-react';
 import {products,business} from '@/lib/data';
 import {PriceExamples,SamplePrice} from '@/components/PriceExamples';
 import {legacyBackend} from '@/lib/publicApi';
+import type {Metadata} from 'next';
+import JsonLd from '@/components/JsonLd';
+import {heroImage} from '@/lib/heroImage';
+import {breadcrumbJsonLd,pageMetadata} from '@/lib/seo';
 
 const finishes=[
  {name:'Антрацит',color:'#3d4140'},
@@ -19,7 +23,12 @@ const finishes=[
 ];
 
 export function generateStaticParams(){return [...products,...doorProducts].map(p=>({id:p.id}))}
-export async function generateMetadata({params}:{params:Promise<{id:string}>}){const{id}=await params;return {title:[...products,...doorProducts].find(p=>p.id===id)?.name||'Виріб не знайдено',description:[...products,...doorProducts].find(p=>p.id===id)?.description}}
+export async function generateMetadata({params}:{params:Promise<{id:string}>}):Promise<Metadata>{
+ const{id}=await params;const path=`/assortment/${id}`;
+ const door=doorProducts.find(item=>item.id===id);if(door)return pageMetadata({title:door.name,description:door.description,path});
+ const p=products.find(item=>item.id===id);if(!p)return {title:'Виріб не знайдено'};
+ return pageMetadata({title:`Вікна ${p.name}`,description:`${p.description} Металопластикові вікна ${p.name}: профіль ${p.profileDepth} мм, ${p.chambers} камер, склопакет до ${p.glazingMax} мм. Підбір і замір у Гайсинському районі.`,path});
+}
 
 function WindowDrawing({panes,dimensions}:{panes:number;dimensions:string}){
  const [width='—',height='—']=dimensions.match(/\d+/g)||[];
@@ -56,6 +65,7 @@ function WindowDrawing({panes,dimensions}:{panes:number;dimensions:string}){
 export default async function Page({params}:{params:Promise<{id:string}>}){
  const{id}=await params;const door=doorProducts.find(item=>item.id===id);if(door)return <DoorDetail door={door}/>;const p=products.find(item=>item.id===id);if(!p)notFound();
  return <main id="main" className="product-page panels">
+  <JsonLd data={breadcrumbJsonLd([{label:'Головна',href:'/'},{label:'Асортимент',href:'/assortment'},{label:p.name}])}/>
   <section className="product-hero container">
    <div className="product-hero-copy">
     <Link prefetch={false} className="back-link" href="/assortment"><ArrowLeft size={15}/> Усі вікна</Link>
@@ -65,7 +75,7 @@ export default async function Page({params}:{params:Promise<{id:string}>}){
     <ul className="benefit-checks">{p.benefits.map(item=><li key={item}><Check size={17}/>{item}</li>)}</ul>
     <div className="product-hero-actions"><Link prefetch={false} className="button" href={'/calculator?profile='+p.id}>Розрахувати своє вікно <ArrowUpRight size={17}/></Link><Link prefetch={false} className="button secondary" href={`/contacts?interest=${encodeURIComponent(p.name)}#quote`}>Отримати консультацію <ArrowUpRight size={17}/></Link><a className="text-link" href="#prices">Орієнтовні ціни</a></div>
    </div>
-   <div className="product-system-photo product-model-photo product-hero-photo"><img src={p.heroImage||p.image} alt={p.heroImageNote||p.imageNote}/><span>{p.profileDepth} мм</span></div>
+   <div className="product-system-photo product-model-photo product-hero-photo"><img {...heroImage(p.heroImage||p.image)} alt={p.heroImageNote||p.imageNote} width={1448} height={1086} fetchPriority="high"/><span>{p.profileDepth} мм</span></div>
   </section>
 
   <section className="product-facts"><div className="container fact-row">
@@ -76,7 +86,7 @@ export default async function Page({params}:{params:Promise<{id:string}>}){
   </div></section>
 
   <section className="section profile-cutaway"><div className="container split">
-   <div className="profile-image product-profile-cutaway"><img src={p.cardImage} alt={p.cardImageNote} loading="lazy"/></div>
+   <div className="profile-image product-profile-cutaway"><img src={p.cardImage} alt={p.cardImageNote} width={900} height={900} loading="lazy"/></div>
    <div><span className="eyebrow">ОПИС МОДЕЛІ</span><h2>Профіль, скло<br/>та ущільнення.</h2><p>{p.name} — {p.description.toLocaleLowerCase('uk-UA')} Підберемо склопакет, фурнітуру та спосіб відкривання під ваші розміри й умови в домі.</p><dl className="compact-specs">{Object.entries(p.specifications).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl><Link prefetch={false} className="button profile-cta" href={`/contacts?interest=${encodeURIComponent(p.name)}#quote`}>Отримати консультацію <ArrowUpRight size={17}/></Link><p className="source-note">Зображення моделі: <a href={p.source} target="_blank" rel="noreferrer">офіційна сторінка {p.name} на LUVIN ↗</a></p></div>
   </div></section>
 

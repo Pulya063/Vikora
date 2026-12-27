@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import type {ReactNode} from 'react';
+import JsonLd from './JsonLd';
+import {heroImage} from '@/lib/heroImage';
+import {breadcrumbJsonLd} from '@/lib/seo';
 
 type Crumb={label:string;href?:string};
 type Media={src:string;alt:string;fit?:'cover'|'contain'};
@@ -16,6 +19,7 @@ export default function PageIntro({label,title,description,breadcrumbs,media,act
 }){
   const items=breadcrumbs||[{label:'Головна',href:'/'},{label}];
   const copy=<>
+    <JsonLd data={breadcrumbJsonLd(items)}/>
     <Breadcrumbs items={items}/>
     <span className="eyebrow">VIKORA · {label.toUpperCase()}</span>
     <h1>{title}</h1>
@@ -26,7 +30,7 @@ export default function PageIntro({label,title,description,breadcrumbs,media,act
   if(!media)return <div className="container page-intro">{copy}</div>;
   return <section className="page-hero"><div className="container page-hero__grid">
     <div className={`page-hero__media${media.fit==='contain'?' page-hero__media--contain':''}`}>
-      <img src={media.src} alt={media.alt} fetchPriority="high"/>
+      <img {...heroImage(media.src)} alt={media.alt} fetchPriority="high"/>
     </div>
     <div className="page-hero__copy">{copy}</div>
   </div></section>;

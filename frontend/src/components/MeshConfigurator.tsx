@@ -17,14 +17,14 @@ const types = [
 export default function MeshConfigurator(){
   const [type,setType]=useState(types[0]);
   const [mesh,setMesh]=useState(colours[0]);
-  const previewImage=type.id==='door'?`/images/accessories/net-door-${mesh.id}.png`:`/images/accessories/net-${mesh.id}.webp`;
+  const previewImage=type.id==='door'?`/images/accessories/net-door-${mesh.id}.webp`:`/images/accessories/net-${mesh.id}.webp`;
   const interest=`Москітна сітка: ${type.name}. Колір рамки: ${mesh.name}.`;
   return <section className="section mesh-section" id="mesh-colours"><div className="container">
     <div className="section-heading"><div><span className="eyebrow">СВІЖЕ ПОВІТРЯ. ВАШ СТИЛЬ.</span><h2>Сітка, яка пасує<br/>вашому вікну.</h2><p>Порівняйте відтінки й збережіть побажання для консультації.</p></div><a className="text-link" href="#mesh-options">До вибору кольору ↓</a></div>
     <div className="mesh-layout">
       <div className="mesh-preview">
         <div className="mesh-preview-label"><span>ВАША СІТКА</span><span>{type.name} · {mesh.name}</span></div>
-        <div className="mesh-frame"><img className={`mesh-image mesh-image--${type.id} mesh-image--${mesh.id}`} src={previewImage} alt={`${type.name} москітна сітка, рамка ${mesh.name.toLowerCase()}`} width={900} height={1050}/></div>
+        <div className="mesh-frame"><img className={`mesh-image mesh-image--${type.id} mesh-image--${mesh.id}`} src={previewImage} alt={`${type.name} москітна сітка, рамка ${mesh.name.toLowerCase()}`} width={900} height={1050} loading="lazy"/></div>
         <p>Показуємо саму москітну сітку обраного типу. Точний відтінок рамки підтвердимо за фізичним зразком.</p>
       </div>
       <div className="mesh-options" id="mesh-options">

@@ -6,10 +6,10 @@ export type Product = typeof products[number];
 export const money = (n:number) => new Intl.NumberFormat('uk-UA').format(n);
 export const navigation = [ ['Асортимент','/assortment'], ['Комплектуючі','/accessories'], ['Про нас','/about'], ['Технології','/technologies'], ['Контакти','/contacts'] ];
 export const categories = [
-  {name:'Металопластикові вікна',detail:'Тепло, тиша й більше світла',image:'/images/category-window.jpg',href:'/assortment#windows'},
-  {name:'Вхідні двері',detail:'Ваш дім починається тут',image:'/images/category-door.jpg',href:'/assortment#doors'},
-  {name:'Комплектуючі',detail:'Деталі, які мають значення',image:'/images/category-accessories.jpg',href:'/accessories'},
-  {name:'Енергоефективні рішення',detail:'Комфорт у кожну пору року',image:'/images/category-energy.jpg',href:'/technologies'}
+  {name:'Металопластикові вікна',detail:'Тепло, тиша й більше світла',image:'/images/category-window.webp',href:'/assortment#windows'},
+  {name:'Вхідні двері',detail:'Ваш дім починається тут',image:'/images/category-door.webp',href:'/assortment#doors'},
+  {name:'Комплектуючі',detail:'Деталі, які мають значення',image:'/images/category-accessories.webp',href:'/accessories'},
+  {name:'Енергоефективні рішення',detail:'Комфорт у кожну пору року',image:'/images/category-energy.webp',href:'/technologies'}
 ];
 export const accessories = ['Москітні сітки','Підвіконня','Зовнішні відливи','Ручки','Дитячі замки','Обмежувачі відкривання','Фурнітура','Протизламна фурнітура','Склопакети','Декоративні елементи','Запасні частини','Автоматичне провітрювання','Розумні датчики'];
 export const accessoryCatalog = [

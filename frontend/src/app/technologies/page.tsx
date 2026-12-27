@@ -2,12 +2,13 @@ import PageIntro from '@/components/PageIntro';
 import {Technologies} from '@/components/Sections';
 import Link from 'next/link';
 import {ArrowUpRight} from 'lucide-react';
-import type {Metadata} from 'next';
+import {pageMetadata} from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
+  path: '/technologies',
   title: 'Технології та можливості сучасних вікон',
   description: 'Дізнайтеся про енергоефективні склопакети, сонцезахист, теплу дистанційну рамку та сучасну фурнітуру для вікон у Гайсинському районі.'
-};
+});
 
 export default function Page() {
   return (

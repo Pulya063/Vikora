@@ -5,7 +5,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,Mail,Menu,MessageCircle,Phone,Send,X} from 'lucide-react';
 import {business,navigation} from '@/lib/data';
 import {usePublicContacts} from './ContactsProvider';
-export function Logo(){return <Link prefetch={false} href="/" className="logo" aria-label="VIKORA — головна">VIKORA<span>ВІКНА ТА ДВЕРІ</span></Link>}
+export function Logo(){return <Link prefetch={false} href="/" className="logo">VIKORA <span>ВІКНА ТА ДВЕРІ</span></Link>}
 export default function Header(){
  const {contacts}=usePublicContacts();
  const path=usePathname(); const [open,setOpen]=useState(false);const ref=useRef<HTMLDialogElement>(null);

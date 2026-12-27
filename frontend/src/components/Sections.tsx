@@ -4,14 +4,14 @@ import Link from 'next/link';
 import {ArrowRight,ArrowUpRight,Plus} from 'lucide-react';
 import {products,categories,accessories,technologies,process,faq,business,money} from '@/lib/data';
 export function SectionHeading({label,title,description,href}:{label:string;title:string;description?:string;href?:string}){return <div className="section-heading"><div><span className="eyebrow">{label}</span><h2>{title}</h2>{description&&<p>{description}</p>}</div>{href&&<Link prefetch={false} className="text-link" href={href}>Переглянути всі <ArrowUpRight size={18}/></Link>}</div>}
-export function Categories(){return <section className="section category-section" id="choose"><div className="container"><SectionHeading label="ДЛЯ ВАШОГО ДОМУ" title="Оберіть, що вам потрібно" description="Сучасні вікна, надійні двері та комплектуючі для комфортного, енергоефективного та безпечного дому."/><div className="category-grid">{categories.map((c,i)=><Link prefetch={false} href={c.href} className="category-card" key={c.name}><div className="photo"><img src={c.image} alt={c.name} loading="lazy"/><span className="round-arrow"><ArrowUpRight size={22}/></span></div><span className="card-number">0{i+1}</span><h3>{c.name}</h3><p>{c.detail}</p></Link>)}</div></div></section>}
+export function Categories(){return <section className="section category-section" id="choose"><div className="container"><SectionHeading label="ДЛЯ ВАШОГО ДОМУ" title="Оберіть, що вам потрібно" description="Сучасні вікна, надійні двері та комплектуючі для комфортного, енергоефективного та безпечного дому."/><div className="category-grid">{categories.map((c,i)=><Link prefetch={false} href={c.href} className="category-card" key={c.name}><div className="photo"><img src={c.image} alt={c.name} width={800} height={800} loading="lazy"/><span className="round-arrow"><ArrowUpRight size={22}/></span></div><span className="card-number">0{i+1}</span><h3>{c.name}</h3><p>{c.detail}</p></Link>)}</div></div></section>}
 export function Products() {
   return <section className="section products-section" id="windows"><div className="container">
     <SectionHeading label="ПРОДУКЦІЯ LUVIN" title="Вікна для вашого простору" description="Порівняйте глибину профілю, склопакет і орієнтовну вартість типових конструкцій." href="/assortment"/>
     <div className="product-grid catalogue-grid">{products.map(p => {
       return <article className="product-card product-preview" key={p.id}>
-        <Link prefetch={false} className="product-preview__image" href={'/assortment/'+p.id} aria-label={'Детальніше про '+p.name}>
-          <img src={p.cardImage} alt={p.cardImageNote} width={1254} height={1254} loading="lazy"/>
+        <Link prefetch={false} className="product-preview__image" href={'/assortment/'+p.id} aria-label={`Детальніше про ${p.name}, ${p.profileDepth} мм`}>
+          <img src={p.cardImage} alt={p.cardImageNote} width={900} height={900} loading="lazy"/>
           <span className="product-preview__depth">{p.profileDepth} мм</span>
         </Link>
         <div className="product-preview__body">
