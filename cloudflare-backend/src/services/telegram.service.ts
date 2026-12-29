@@ -1,6 +1,6 @@
 import { Bot, Context, InlineKeyboard } from 'grammy';
 import { CALC_START, configurationLines, handleCalculator, LEAD_START } from '../bot/calculator';
-import { BUTTONS, handleLead, mainKeyboard } from '../bot/lead';
+import { BUTTONS, handleLead, mainKeyboard, startLeadWithCalculation } from '../bot/lead';
 import { SITE_POSITIONS } from '../../../shared/pricing';
 import { contactKeySchema, contactSessionSchema, contactValueSchemas, parsePriceValue, positionKey, positionLabelSchema, priceAddSessionSchema, priceRemoveSessionSchema, priceSessionSchema } from '../bot/validation';
 import {
@@ -10,6 +10,7 @@ import {
 import type { LeadRow, PriceRow } from '../db/schema';
 import { recentLeads, updateLeadStatus } from '../db/repositories/leads.repository';
 import type { Env } from '../types/env';
+import { sendToAdmins } from './notify';
 import type { Configuration } from '../validation';
 
 const leadStatuses = ['NEW', 'CONTACTED', 'QUALIFIED', 'CLOSED', 'SPAM'] as const;
@@ -104,7 +105,7 @@ export function createAdminBot(env: Env): Bot {
     if (ctx.chat?.type !== 'private' || !ctx.from || ctx.chat.id !== ctx.from.id) return;
     const admin = await isAdmin(env.DB, ctx.from.id);
     // The window calculator is for visitors only.
-    if (!admin && await handleCalculator(env, ctx)) return;
+    if (!admin && await handleCalculator(env, ctx, (configuration) => startLeadWithCalculation(env, ctx, configuration))) return;
     // Lead requests via chat; plain text starts a lead only for visitors (admins keep their dashboard input).
     if (await handleLead(env, ctx, { allowFreeText: !admin })) return;
     // Admins get the closed dashboard below; everyone else only the public replies.
@@ -378,10 +379,7 @@ export function leadText(lead: LeadMessage): string {
   ].map((block) => block.filter(Boolean).join('\n')).filter(Boolean).join('\n\n').slice(0, 3900);
 }
 
+/** Announces a new lead to the manager chat and every active admin. */
 export async function notifyManager(env: Env, lead: LeadMessage): Promise<string> {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_MANAGER_CHAT_ID) throw new Error('telegram_not_configured');
-  const bot = new Bot(env.TELEGRAM_BOT_TOKEN, { client: { timeoutSeconds: 15, fetch: (input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init) } });
-  const text = `🆕 НОВА ЗАЯВКА\n${leadText(lead)}`;
-  const message = await bot.api.sendMessage(env.TELEGRAM_MANAGER_CHAT_ID, text);
-  return String(message.message_id);
+  return sendToAdmins(env, `🆕 НОВА ЗАЯВКА\n${leadText(lead)}`);
 }

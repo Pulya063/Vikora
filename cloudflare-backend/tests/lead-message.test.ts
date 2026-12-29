@@ -37,6 +37,32 @@ describe('manager lead message', () => {
       `≈ ${row.estimated_product_price_uah} грн`, 'Потрібні послуги: доставка, монтаж', 'Коментар: Третій поверх']) expect(text).toContain(part);
   });
 
+  it('reaches the manager and every active admin once, even when one of them blocked the bot', async () => {
+    const row = await lead(false);
+    const database = await testDatabase();
+    open.push(database.close);
+    await database.db.batch([
+      database.db.prepare('DELETE FROM bot_admins'),
+      database.db.prepare("INSERT INTO bot_admins (telegram_user_id,display_name,active) VALUES (1,'manager',1),(2,'second',1),(3,'former',0),(4,'blocked',1)"),
+    ]);
+    const chats: string[] = [];
+    const reject = new Set(['4']);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const original = globalThis.fetch;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).startsWith('https://api.telegram.org/')) return original(input, init);
+      const chat = String((JSON.parse(String(init!.body)) as { chat_id: string }).chat_id);
+      chats.push(chat);
+      return reject.has(chat) ? Response.json({ ok: false, error_code: 403, description: 'Forbidden' }, { status: 403 })
+        : Response.json({ ok: true, result: { message_id: 7, date: 1, chat: { id: 1, type: 'private' } } });
+    });
+    const env = { DB: database.db, TELEGRAM_BOT_TOKEN: '987654321:test-token', TELEGRAM_MANAGER_CHAT_ID: '1' } as unknown as Env;
+    expect(await notifyManager(env, row)).toBe('7');
+    expect(chats.sort()).toEqual(['1', '2', '4']);
+    ['1', '2'].forEach((chat) => reject.add(chat));
+    await expect(notifyManager(env, row)).rejects.toMatchObject({ error_code: 403 });
+  });
+
   it('says when there is no estimate and survives a broken configuration', async () => {
     const row = await lead(false);
     expect(leadText(row)).toContain('Без розрахунку');

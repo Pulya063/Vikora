@@ -82,9 +82,23 @@ describe('Telegram lead requests', () => {
       opening: ['fixed', 'tilt_turn'], glass_unit: 'energy_saving', color: 'white', extras: [], services_requested: { delivery: false, installation: true },
     };
     expect((await message({ web_app_data: { data: JSON.stringify({ v: 1, configuration }), button_text: '🧮 Калькулятор' } })).status).toBe(200);
-    expect(sent().at(-1)!.text).toContain('Орієнтовна вартість вікна');
-    expect(sent().at(-1)!.reply_markup!.inline_keyboard!.flat()[0]!.callback_data).toBe('req:start');
+    expect(sent().at(-2)!.text).toContain('Орієнтовна вартість вікна');
+    expect(sent().at(-2)!.reply_markup!.inline_keyboard!.flat()[0]!.callback_data).toBe('req:start');
+    // The name comes from the Telegram profile, so one tap on the phone button is enough.
+    expect(sent().at(-1)!.text).toContain('заявку з цим розрахунком');
+    expect(sent().at(-1)!.reply_markup!.keyboard!.flat()).toEqual(expect.arrayContaining([expect.objectContaining({ request_contact: true })]));
+    await message({ contact: { phone_number: '380671234567', first_name: 'Олена', user_id: visitorId } });
+    const quick = await db.prepare('SELECT * FROM leads').first<Record<string, unknown>>();
+    expect(quick).toMatchObject({ name: 'Олена', phone: '+380671234567', needs_installation: 1 });
+    expect(JSON.parse(String(quick!.configuration_json))).toMatchObject({ dimensions: { width_mm: 1400, height_mm: 1200 } });
+    await db.batch([db.prepare('DELETE FROM outbox_events'), db.prepare('DELETE FROM leads')]);
 
+    // The button under the estimate keeps the calculation while the bot waits for a phone and after a cancel.
+    await message({ web_app_data: { data: JSON.stringify({ v: 1, configuration }), button_text: '🧮 Калькулятор' } });
+    await press('req:start');
+    expect(sent().at(-1)!.text).toContain('з вашим розрахунком');
+    await message({ text: 'Скасувати' });
+    expect(sent().at(-1)!.text).toContain('скасовано');
     await press('req:start');
     expect(sent().at(-1)!.text).toContain('з вашим розрахунком');
     await message({ text: 'Олена' });

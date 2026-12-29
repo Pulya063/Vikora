@@ -55,8 +55,11 @@ async function chooseConstruction(env: Env, ctx: Context): Promise<void> {
   await ctx.reply('Розрахунок вікна\n\nКрок 1/4. Оберіть конструкцію:', { reply_markup: keyboard });
 }
 
-/** Handles calculator callbacks and the size reply. Returns false when the update is not for the calculator. */
-export async function handleCalculator(env: Env, ctx: Context): Promise<boolean> {
+/**
+ * Handles calculator callbacks and the size reply. Returns false when the update is not for the calculator.
+ * onMiniAppResult runs after a calculation sent from the Mini App was priced and shown in the chat.
+ */
+export async function handleCalculator(env: Env, ctx: Context, onMiniAppResult: (configuration: Configuration) => Promise<void>): Promise<boolean> {
   const data = ctx.callbackQuery?.data;
   const userId = ctx.from?.id;
   if (!userId) return false;
@@ -98,7 +101,7 @@ export async function handleCalculator(env: Env, ctx: Context): Promise<boolean>
     try { payload = (JSON.parse(webAppData) as { configuration?: unknown }).configuration; } catch { /* rejected below */ }
     const parsed = configurationSchema.safeParse(payload);
     if (!parsed.success) { await ctx.reply(`${parsed.error.issues[0]?.message ?? 'Некоректні параметри'}. Змініть параметри в калькуляторі.`); return true; }
-    await replyWithEstimate(env, ctx, userId, parsed.data);
+    if (await replyWithEstimate(env, ctx, userId, parsed.data)) await onMiniAppResult(parsed.data);
     return true;
   }
 
@@ -141,8 +144,8 @@ export function configurationLines(config: Configuration): string[] {
   ].filter(Boolean);
 }
 
-/** Prices a validated configuration, remembers it for a lead and replies with the estimate. */
-async function replyWithEstimate(env: Env, ctx: Context, userId: number, config: Configuration): Promise<void> {
+/** Prices a validated configuration, remembers it for a lead and replies with the estimate. Returns false when it cannot be priced. */
+async function replyWithEstimate(env: Env, ctx: Context, userId: number, config: Configuration): Promise<boolean> {
   let estimate: ReturnType<typeof calculateEstimate>;
   try {
     estimate = calculateEstimate(config, await loadPrices(env));
@@ -150,7 +153,7 @@ async function replyWithEstimate(env: Env, ctx: Context, userId: number, config:
     await saveSession(env.DB, userId, 'menu', {});
     await ctx.reply(error instanceof PricingInputError ? `${error.message}. Залиште заявку — менеджер підбере варіант.` : 'Ціни тимчасово недоступні. Спробуйте пізніше.',
       { reply_markup: new InlineKeyboard().text('Залишити заявку', LEAD_START) });
-    return;
+    return false;
   }
   await saveSession(env.DB, userId, CALC_DONE, { configuration: config });
   const services = [config.services_requested.delivery && 'доставка', config.services_requested.installation && 'монтаж'].filter(Boolean);
@@ -168,4 +171,5 @@ async function replyWithEstimate(env: Env, ctx: Context, userId: number, config:
     estimate.breakdown.minimum_applied ? 'Застосовано мінімальну вартість замовлення.' : '',
     'Без доставки та монтажу. Точну ціну підтвердить менеджер після заміру.',
   ].filter((line, index, lines) => line !== '' || lines[index - 1] !== '').join('\n'), { reply_markup: keyboard });
+  return true;
 }

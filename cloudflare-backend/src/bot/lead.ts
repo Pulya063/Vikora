@@ -1,10 +1,11 @@
-import { Bot, InlineKeyboard, Keyboard, type Context } from 'grammy';
+import { InlineKeyboard, Keyboard, type Context } from 'grammy';
 import type { ReplyKeyboardRemove } from 'grammy/types';
 import { getSession, saveSession } from '../db/repositories/admin.repository';
 import { createLead } from '../db/repositories/leads.repository';
 import { listActivePrices } from '../db/repositories/public.repository';
 import { dispatchPendingOutbox } from '../jobs/outbox';
 import { calculateEstimate, publicPrices } from '../services/prices.service';
+import { sendToAdmins } from '../services/notify';
 import type { Env } from '../types/env';
 import { consumeQuota } from '../middleware/security';
 import { configurationSchema, leadSchema, TELEGRAM_KEY_PREFIX, type Configuration } from '../validation';
@@ -68,8 +69,7 @@ async function recentLead(env: Env, handle: string): Promise<string | null> {
 
 async function forwardFollowUp(env: Env, publicId: string, handle: string, text: string): Promise<boolean> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_MANAGER_CHAT_ID) return false;
-  const bot = new Bot(env.TELEGRAM_BOT_TOKEN, { client: { timeoutSeconds: 15, fetch: (input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init) } });
-  await bot.api.sendMessage(env.TELEGRAM_MANAGER_CHAT_ID, `Доповнення до заявки ${publicId} від ${handle}:\n${text}`.slice(0, 4000));
+  await sendToAdmins(env, `Доповнення до заявки ${publicId} від ${handle}:\n${text}`);
   return true;
 }
 
@@ -81,8 +81,23 @@ async function askName(env: Env, ctx: Context, draft: LeadDraft, intro: string):
   await ctx.reply(`${intro}\n\nЯк до вас звертатися?`, { reply_markup: keyboard.text(BUTTONS.cancel).resized().oneTime() });
 }
 
-async function cancel(env: Env, ctx: Context, keyboard: ReplyKeyboard): Promise<void> {
-  await saveSession(env.DB, ctx.from!.id, 'menu', {});
+async function askPhone(env: Env, ctx: Context, draft: LeadDraft, intro: string): Promise<void> {
+  await saveSession(env.DB, ctx.from!.id, LEAD_PHONE, draft);
+  const keyboard = new Keyboard().requestContact('📱 Надіслати номер').row().text(BUTTONS.cancel).resized().oneTime();
+  await ctx.reply(`${intro} Надішліть номер телефону кнопкою нижче або напишіть його у форматі +380XXXXXXXXX.`, { reply_markup: keyboard });
+}
+
+/** After the Mini App sent a calculation: the visitor already asked for a lead, so only the phone is missing. */
+export async function startLeadWithCalculation(env: Env, ctx: Context, configuration: Configuration): Promise<void> {
+  const name = ctx.from?.first_name?.replace(/\s+/g, ' ').trim() ?? '';
+  if (name.length < 2 || name.length > 100) { await askName(env, ctx, { configuration }, 'Оформимо заявку з вашим розрахунком.'); return; }
+  await askPhone(env, ctx, { configuration, name }, `${name}, залишився один крок, щоб передати заявку з цим розрахунком менеджеру.`);
+}
+
+async function cancel(env: Env, ctx: Context, draft: LeadDraft, keyboard: ReplyKeyboard): Promise<void> {
+  // The estimate stays in the chat with its button, so it must still be attachable afterwards.
+  const { configuration } = draft;
+  await saveSession(env.DB, ctx.from!.id, configuration ? CALC_DONE : 'menu', configuration ? { configuration } : {});
   await ctx.reply('Заявку скасовано. Напишіть повідомлення будь-коли — ми його отримаємо.', { reply_markup: keyboard });
 }
 
@@ -138,7 +153,8 @@ export async function handleLead(env: Env, ctx: Context, options: { allowFreeTex
 
   if (data === LEAD_START || text === BUTTONS.lead || text?.split(/[\s@]/, 1)[0]?.toLowerCase() === '/order') {
     const session = await getSession(env.DB, userId);
-    const draft = session.state === CALC_DONE ? { configuration: draftOf(session.data_json).configuration } : {};
+    // The button may be pressed while the bot already waits for a name or phone: keep the calculation.
+    const draft: LeadDraft = [CALC_DONE, LEAD_NAME, LEAD_PHONE].includes(session.state) ? { configuration: draftOf(session.data_json).configuration } : {};
     if (ctx.callbackQuery) await ctx.answerCallbackQuery();
     await askName(env, ctx, draft, draft.configuration ? 'Оформимо заявку з вашим розрахунком.' : 'Залишимо заявку для менеджера.');
     return true;
@@ -153,14 +169,12 @@ export async function handleLead(env: Env, ctx: Context, options: { allowFreeTex
   if (text === undefined && !contact) return false;
   const session = await getSession(env.DB, userId);
   const inFlow = session.state === LEAD_NAME || session.state === LEAD_PHONE;
-  if (inFlow && (text === BUTTONS.cancel || text?.toLowerCase() === '/cancel')) { await cancel(env, ctx, keyboardAfter); return true; }
+  if (inFlow && (text === BUTTONS.cancel || text?.toLowerCase() === '/cancel')) { await cancel(env, ctx, draftOf(session.data_json), keyboardAfter); return true; }
 
   if (session.state === LEAD_NAME && text !== undefined && !text.startsWith('/')) {
     const name = text.replace(/\s+/g, ' ');
     if (name.length < 2 || name.length > 100) { await ctx.reply('Вкажіть ім’я від 2 до 100 символів.'); return true; }
-    await saveSession(env.DB, userId, LEAD_PHONE, { ...draftOf(session.data_json), name });
-    const keyboard = new Keyboard().requestContact('📱 Надіслати номер').row().text(BUTTONS.cancel).resized().oneTime();
-    await ctx.reply(`Дякуємо, ${name}! Надішліть номер телефону кнопкою нижче або напишіть його у форматі +380XXXXXXXXX.`, { reply_markup: keyboard });
+    await askPhone(env, ctx, { ...draftOf(session.data_json), name }, `Дякуємо, ${name}!`);
     return true;
   }
   if (session.state === LEAD_PHONE) {
