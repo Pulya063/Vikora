@@ -16,7 +16,7 @@ import {accessoryDetails} from '@/lib/accessoryDetails';
 export function generateStaticParams(){return Object.keys(accessoryDetails).map(id=>({id}));}
 export async function generateMetadata({params}:{params:Promise<{id:string}>}):Promise<Metadata>{
   const {id}=await params;const item=accessoryDetails[id];
-  return item?pageMetadata({title:`${item.name} — комплектуючі`,description:item.lead,path:`/accessories/${id}`}):{title:'Комплектуючі'};
+  return item?pageMetadata({title:`${item.name} для вікон у Гайсині`,description:item.lead.length<110?`${item.lead} Підбір і замір у Гайсині та Гайсинському районі.`:item.lead,path:`/accessories/${id}`}):{title:'Комплектуючі'};
 }
 export default async function Page({params}:{params:Promise<{id:string}>}){
   const {id}=await params;const item=accessoryDetails[id];if(!item)notFound();

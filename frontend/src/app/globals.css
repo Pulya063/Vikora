@@ -476,7 +476,7 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
 @media(max-width:767px){.contact-details{padding:0 0 64px}.contact-details .contact-grid{gap:12px}.contact-details .contact-grid>a{min-height:0;padding:20px 52px 18px 18px;border-radius:18px}.contact-details .contact-grid>a::after{top:16px;right:16px;width:28px;height:28px}.contact-details__note{margin-top:20px}}
 @media(prefers-reduced-motion:reduce){.contact-details .contact-grid>a,.contact-details .contact-grid>a:hover,.contact-details .contact-grid>a:hover::after{transform:none}}/* Telegram Mini App (/tg/calculator): no site chrome inside the Telegram webview. */
 .tg-app .header,.tg-app footer,.tg-app .contact-rail,.tg-app .skip{display:none}
-.tg-main{padding-top:20px}.tg-intro{margin-bottom:20px}.tg-intro h1{font-size:clamp(26px,7vw,40px);margin:8px 0}
+.tg-main{padding-top:20px}.tg-alert{position:fixed;z-index:20;left:16px;right:16px;bottom:16px;width:auto;margin:0;padding:16px 18px;border-radius:18px;background:#272f23;color:#fff;font-size:15px;line-height:1.45}.tg-intro{margin-bottom:20px}.tg-intro h1{font-size:clamp(26px,7vw,40px);margin:8px 0}
 
 /* === Every page section is a separate panel ===
    One heading pattern, one card style and one spacing scale. Panels alternate light / sage, with three dark accents. */
@@ -746,4 +746,19 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
  .stat strong{line-height:32px;font-size:clamp(19px,6vw,26px)}
  .stat strong small{font-size:12px}
  .stat span{font-size:12px}
+}
+/* Haisyn page: price table */
+.window-prices table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.window-prices caption{caption-side:top;margin-bottom:12px;text-align:left;font-size:14px;color:#4c5145}
+.window-prices :is(th,td){padding:18px 12px;border-bottom:1px solid #2731261f;text-align:right;font-size:18px;font-weight:600}
+.window-prices :is(th,td):first-child{padding-left:0;text-align:left}
+.window-prices thead th{font-size:15px;vertical-align:bottom}
+.window-prices thead a{color:var(--olive);text-decoration:underline;text-underline-offset:3px}
+.window-prices tbody th span{display:block;margin-top:4px;font-size:14px;font-weight:400;color:#4c5145}
+.window-prices .container>p{max-width:760px;margin:24px 0}
+@media(max-width:767px){
+ .window-prices :is(th,td){padding:14px 4px;font-size:15px}
+ .window-prices :is(thead th,tbody th){font-size:13px}
+ .window-prices tbody th span{font-size:12px}
+ .window-prices :is(th,td):first-child{width:34%}
 }

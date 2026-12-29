@@ -5,7 +5,7 @@ import {ArrowRight,ArrowUpRight,Plus} from 'lucide-react';
 import {products,categories,accessories,technologies,process,faq,business,money} from '@/lib/data';
 export function SectionHeading({label,title,description,href}:{label:string;title:string;description?:string;href?:string}){return <div className="section-heading"><div><span className="eyebrow">{label}</span><h2>{title}</h2>{description&&<p>{description}</p>}</div>{href&&<Link prefetch={false} className="text-link" href={href}>Переглянути всі <ArrowUpRight size={18}/></Link>}</div>}
 export function Categories(){return <section className="section category-section" id="choose"><div className="container"><SectionHeading label="ДЛЯ ВАШОГО ДОМУ" title="Оберіть, що вам потрібно" description="Сучасні вікна, надійні двері та комплектуючі для комфортного, енергоефективного та безпечного дому."/><div className="category-grid">{categories.map((c,i)=><Link prefetch={false} href={c.href} className="category-card" key={c.name}><div className="photo"><img src={c.image} alt={c.name} width={800} height={800} loading="lazy"/><span className="round-arrow"><ArrowUpRight size={22}/></span></div><span className="card-number">0{i+1}</span><h3>{c.name}</h3><p>{c.detail}</p></Link>)}</div></div></section>}
-export function Products() {
+export function Products({areaLink=false}:{areaLink?:boolean}) {
   return <section className="section products-section" id="windows"><div className="container">
     <SectionHeading label="ПРОДУКЦІЯ LUVIN" title="Вікна для вашого простору" description="Порівняйте глибину профілю, склопакет і орієнтовну вартість типових конструкцій." href="/assortment"/>
     <div className="product-grid catalogue-grid">{products.map(p => {
@@ -31,6 +31,7 @@ export function Products() {
       </article>;
     })}</div>
     <p className="source-note">Візуалізації показують будову профілю. Характеристики: <a href="https://luvin.ua/uk/catalog/" target="_blank" rel="noreferrer">каталог LUVIN ↗</a>. Точну конфігурацію погоджуємо індивідуально.</p>
+    {areaLink&&<Link prefetch={false} className="text-link" href="/vikna-haisyn">Ціни на вікна у Гайсині та районі <ArrowUpRight size={18}/></Link>}
   </div></section>;
 }
 function TeaserDrawing(){return <svg className="teaser-drawing" viewBox="0 0 360 250" fill="none" stroke="currentColor" aria-hidden="true"><rect x="50" y="12" width="270" height="184" rx="4" strokeWidth="2"/><path d="M185 12v184" strokeWidth="2"/><rect x="62" y="24" width="111" height="160" rx="2"/><rect x="197" y="24" width="111" height="160" rx="2"/><path d="M308 24 197 104l111 80M197 184l55-160 56 160" strokeDasharray="4 5" opacity=".55"/><path d="M50 222h270M50 215v14M320 215v14M185 217v10M24 12v184M17 12h14M17 196h14" opacity=".75"/></svg>}

@@ -28,14 +28,17 @@ export function PriceExamples({children}:{children:React.ReactNode}){
   },[]);
   return <Context.Provider value={state}>{children}</Context.Provider>;
 }
-export function SamplePrice({profile,dimensions,sections,legacyPrice}:{profile:string;dimensions:string;sections:number;legacyPrice:number}){
+/** `compact` renders the bare number for table cells; the table caption names the currency. */
+export function SamplePrice({profile,dimensions,sections,legacyPrice,compact=false}:{profile:string;dimensions:string;sections:number;legacyPrice:number;compact?:boolean}){
   const {prices,failed}=useContext(Context);
-  if(legacyBackend)return <p>ціна від <strong>{money(legacyPrice)} грн</strong></p>;
+  if(legacyBackend)return compact?<>{money(legacyPrice)}</>:<p>ціна від <strong>{money(legacyPrice)} грн</strong></p>;
+  if(!prices&&compact)return <>{failed?'уточнюйте':'…'}</>;
   if(!prices)return <p aria-live="polite">{failed?'Ціну уточнить менеджер':'Оновлюємо ціну…'}</p>;
   try{
     const [width_mm,height_mm]=dimensions.match(/\d+/g)!.map(Number);
     const configuration:Configuration={product_type:'window',profile,dimensions:{width_mm,height_mm},construction:sections===1?'single':sections===2?'double':'triple',sections,opening:Array.from({length:sections},(_,i)=>i===Math.min(1,sections-1)?'tilt_turn':'fixed'),glass_unit:'energy_saving',color:'white',extras:[],services_requested:{delivery:false,installation:false}};
     const estimate=calculateEstimate(configuration,prices);
+    if(compact)return <>{money(estimate.estimated_product_price_uah)}</>;
     return <p>орієнтовно <strong>{money(estimate.estimated_product_price_uah)} грн</strong></p>;
-  }catch{return <p>Ціну уточнить менеджер</p>}
+  }catch{return compact?<>уточнюйте</>:<p>Ціну уточнить менеджер</p>}
 }
