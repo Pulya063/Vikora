@@ -11,7 +11,8 @@
   ],
   "compatibility_date": "2026-10-11",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // html_handling none: serve public/*.html at the exact URL (Google site verification) instead of redirecting to a path without .html.
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none" },
   // BACKEND = API Worker, called directly via service binding (src/lib/backendProxy.ts)
   "services": [
     { "binding": "WORKER_SELF_REFERENCE", "service": "vikora-web" },
