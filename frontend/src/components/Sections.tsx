@@ -43,13 +43,13 @@ export function Doors(){
 export function TrustStats(){
   const maxDepth=Math.max(...products.map(p=>Number(p.profileDepth)||0));
   const maxGlazing=Math.max(...products.map(p=>Number(p.glazingMax)||0));
-  const stats:{value:string;unit?:string;label:string}[]=[
+  const stats:{value:string;unit?:string;label:string;area?:boolean}[]=[
     {value:'3',label:'профільні системи LUVIN'},
-    {value:`до ${maxDepth}`,unit:'мм',label:'монтажна глибина профілю'},
+    {value:`до ${maxDepth}`,unit:'мм',label:'монтажна глибина'},
     {value:`до ${maxGlazing}`,unit:'мм',label:'товщина склопакета'},
-    {value:'Гайсин',label:'і весь район: замір та монтаж'},
+    {value:'Гайсинський район',label:'замір, доставка та монтаж',area:true},
   ];
-  return <section className="trust-stats" aria-label="Коротко про VIKORA"><div className="container stat-row">{stats.map(({value,unit,label})=><div className="stat" key={label}><strong>{value}{unit&&<small> {unit}</small>}</strong><span>{label}</span></div>)}</div></section>;
+  return <section className="trust-stats" aria-label="Коротко про VIKORA"><div className="container stat-row">{stats.map(({value,unit,label,area})=><div className={area?'stat stat--area':'stat'} key={label}><strong>{value}{unit&&<small> {unit}</small>}</strong><span>{label}</span></div>)}</div></section>;
 }
 export function Accessories(){return <AccessoryShowcase/>;}
 export function Process(){return <section className="section process-section" id="installation"><div className="container"><SectionHeading label="УСЕ ПОСЛІДОВНО" title="Від заміру до готового вікна" description="Супроводжуємо кожен етап. Умови й терміни погоджуємо для вашого замовлення."/><div className="process-grid">{process.map(([name,desc],i)=><article key={name}><span>{String(i+1).padStart(2,'0')}</span><h3>{name}</h3><p>{desc}</p></article>)}</div></div></section>}

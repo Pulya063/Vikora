@@ -97,12 +97,6 @@ header.over-hero{background:rgba(250,249,245,.28);border-color:rgba(255,255,255,
 
 /* Trust-stats band */
 .trust-stats{background:var(--olive);color:rgba(255,255,255,.95)}
-.stat-row{display:grid;grid-template-columns:repeat(4,1fr)}
-.stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-width:0;padding:32px 16px;text-align:center;border-right:1px solid rgba(255,255,255,.15)}
-.stat:last-child{border-right:none}
-.stat strong{font-size:clamp(24px,2.9vw,42px);font-weight:700;line-height:1;letter-spacing:-.04em;color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums}
-.stat span{max-width:18ch;font-size:12px;line-height:1.4;letter-spacing:.01em;color:rgba(255,255,255,.82);text-wrap:balance}
-@media(max-width:767px){.stat-row{grid-template-columns:1fr 1fr}.stat{border-bottom:1px solid rgba(255,255,255,.15);padding:22px 10px}.stat:nth-child(2n){border-right:none}.stat:nth-last-child(-n+2){border-bottom:none}.stat strong{font-size:clamp(22px,7vw,30px);white-space:normal;overflow-wrap:anywhere}}
 
 /* Calculator-teaser dark */
 .calculator-teaser{background:var(--dark-surface);color:#fff}
@@ -492,7 +486,6 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
 .panels .container{width:calc(100% - 112px)}
 .panels>.products-section,.panels>.doors-section,.panels>.mesh-section,.panels>.quote-section{--card:#fff;background:var(--sage)}
 .panels>.trust-stats{background:var(--olive)}
-.panels .stat{justify-content:flex-start}
 .panels>.calculator-teaser{background:var(--dark-surface)}
 .panels>.process-section{background:#3c402c}
 
@@ -720,10 +713,6 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
 @media(max-width:767px){
  /* Same edges as the header and hero card (14px); equal cells, and every value fits on one line */
  .panels>.trust-stats{width:calc(100% - 12px)}
- .panels>.trust-stats .stat-row{width:100%;padding:0 10px;grid-auto-rows:1fr}
- .panels>.trust-stats .stat{gap:8px;padding:20px 8px}
- .panels>.trust-stats .stat span{max-width:15ch}
- .panels>.trust-stats .stat strong{font-size:clamp(20px,6.4vw,28px);overflow-wrap:normal}
  .panels .profile-cutaway .split{align-items:stretch}
  .panels .product-hero-actions{align-items:flex-start}
 }
@@ -734,6 +723,27 @@ input:hover,select:hover,textarea:hover{border-color:#aeb19f;background-color:#f
 .panels .mesh-frame{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 .panels .mesh-frame img{min-height:0;-webkit-mask-image:linear-gradient(90deg,#000 69%,transparent 86%);mask-image:linear-gradient(90deg,#000 69%,transparent 86%)}
 .prose a{color:var(--olive);text-decoration:underline;text-underline-offset:3px}
-/* Stats strip: every value stays on one line, so the labels share a baseline */
-.panels>.trust-stats .stat strong{white-space:nowrap}
-.stat strong small{font-size:.5em;font-weight:600;letter-spacing:0;color:rgba(255,255,255,.82)}
+/* Stats strip: every fact is its own box; the service area is the highlighted, wider one.
+   All values share one row height, so numbers, name and labels stay level. */
+.panels>.trust-stats{padding:16px}
+.panels>.trust-stats .stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.75fr);gap:12px;width:100%;max-width:none;margin:0;padding:0}
+.stat{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:24px 16px;text-align:center;border:1px solid rgba(255,255,255,.14);border-radius:28px;background:rgba(255,255,255,.07)}
+.stat strong{font-size:clamp(26px,3vw,38px);font-weight:700;line-height:44px;letter-spacing:-.04em;color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stat strong small{font-size:16px;line-height:1;font-weight:600;letter-spacing:0;color:rgba(255,255,255,.85)}
+.stat span{max-width:20ch;font-size:13px;line-height:1.4;color:rgba(255,255,255,.85);text-wrap:balance}
+.stat--area{border-color:transparent;background:#faf9f5}
+.stat--area strong{font-size:clamp(22px,2.6vw,34px);letter-spacing:-.03em;color:var(--olive)}
+.stat--area span{max-width:none;color:#4c5145}
+@media(max-width:899px){
+ .panels>.trust-stats .stat-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .stat--area{grid-column:1/-1}
+ .stat--area strong{font-size:clamp(24px,7vw,34px)}
+}
+@media(max-width:599px){
+ .panels>.trust-stats{padding:10px}
+ .panels>.trust-stats .stat-row{gap:8px}
+ .stat{gap:4px;padding:16px 6px;border-radius:22px}
+ .stat strong{line-height:32px;font-size:clamp(19px,6vw,26px)}
+ .stat strong small{font-size:12px}
+ .stat span{font-size:12px}
+}
